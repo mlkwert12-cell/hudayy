@@ -1,5 +1,5 @@
 /* غيّر رقم النسخة عند كل رفع جديد ليصل التحديث للمستخدمين */
-const VERSION = 'v3';
+const VERSION = 'v14';
 const CACHE = 'anwar-' + VERSION;
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
