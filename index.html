@@ -914,6 +914,7 @@ function errMsg(e){
   if(c==='quota_exceeded')return 'امتلأت سعة قاعدة البيانات. احذف سجلات غير لازمة ثم أعد المحاولة.';
   if(c==='invalid_argument')return 'ليست لديك صلاحية التعديل على هذه البيانات.';
   if(c==='resource_exhausted')return 'عدد كبير من العمليات. انتظر لحظات ثم أعد المحاولة.';
+  if(c==='sb'&&e.dbmsg)return 'رفضت قاعدة البيانات الحفظ: '+String(e.dbmsg).slice(0,180);
   if(c==='sb')return 'تعذّر الاتصال بقاعدة البيانات. أعد المحاولة.';
   return 'تعذّر الحفظ. أعد المحاولة بعد قليل.';
 }
@@ -1232,7 +1233,7 @@ var Data={
       return Data.db.rpc('merge_marks',{p_col:col,p_id:id,p_marks:marks}).then(function(r){
         if(r.error){
           if(r.error.code==='42883'||r.error.code==='PGRST202')return legacy();
-          var x=new Error(r.error.message||'error');x.code='sb';throw x;
+          var x=new Error(r.error.message||'error');x.code='sb';x.dbmsg=r.error.message||'';throw x;
         }
         Data.db.mergeLocal(col,id,marks);
         if(typeof SP!=='undefined')SP.clear(true);
@@ -1273,7 +1274,7 @@ var Data={
     return Data.db.rpc('save_session',{p_session_id:sessionId,p_session:sd,p_date:date,p_marks:marks,p_prog:prog,p_homework:hw}).then(function(r){
       if(r.error){
         if(r.error.code==='42883'||r.error.code==='PGRST202')return {legacy:true};
-        var x=new Error(r.error.message||'error');x.code='sb';throw x;
+        var x=new Error(r.error.message||'error');x.code='sb';x.dbmsg=r.error.message||'';throw x;
       }
       if(Object.keys(marks).length)Data.db.mergeLocal('attendance',date,marks);
       var keep=function(a){return (Array.isArray(a)?a:[]).filter(function(x){return x.sessionId!==sessionId;});};
@@ -17522,7 +17523,7 @@ function pushSubscribe(){
   }).then(function(sub){
     var j=sub.toJSON(); if(!j.keys)return false;
     return SB.client.rpc('push_subscribe',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_ua:navigator.userAgent}).then(function(r){
-      if(r&&r.error)throw r.error; PUSH_ST.synced=true; return true;
+      if(r&&r.error){var er=new Error(r.error.message||r.error.code||'rpc');er.code=r.error.code;throw er;} PUSH_ST.synced=true; return true;
     });
   });
 }
@@ -17534,7 +17535,13 @@ ACT.pushEnable=function(){
     return pushSubscribe().then(function(ok){
       toast(ok?'فُعّلت الإشعارات على هذا الجهاز':'فُعّلت إشعارات النظام (الإرسال في الخلفية يحتاج تشغيل SQL 30 ودالة الإرسال)');
       pushChime(); pushShow('حلقات أنوار الهداية','تم تفعيل الإشعارات بنجاح ✅','push-on','');
-    },function(e){toast('تعذّر تسجيل الاشتراك: '+errMsg(e));});
+    },function(e){
+      /* الإذن ممنوح: إشعارات النظام والنغمة تعمل محلياً؛ الفشل هنا يخص إشعارات الخلفية فقط */
+      var m=String((e&&(e.message||e.details||e.code))||e||''), missing=/PGRST202|42883|push_subscribe|schema cache|could not find/i.test(m);
+      toast(missing?'فُعّلت إشعارات النظام والنغمة. إشعارات الخلفية تحتاج تشغيل STEP-8 في Supabase.'
+                   :'فُعّلت إشعارات النظام والنغمة، لكن تعذّر تفعيل إشعارات الخلفية: '+m.slice(0,140));
+      pushChime(); pushShow('حلقات أنوار الهداية','تم تفعيل الإشعارات على هذا الجهاز ✅','push-on','');
+    });
   }).then(function(){PUSH_ST.busy=false;render();},function(){PUSH_ST.busy=false;render();});
 };
 ACT.pushDisable=function(){
@@ -17784,6 +17791,7 @@ Object.assign(TR,{"الحادي":"On birinci","كل منطقة يديرها مد
 Object.assign(TR,{"على الآيفون: أضف التطبيق إلى الشاشة الرئيسية أولاً ثم فعّل الإشعارات":"iPhone'da: önce uygulamayı ana ekrana ekleyin, sonra bildirimleri etkinleştirin","متصفحك لا يدعم الإشعارات":"Tarayıcınız bildirimleri desteklemiyor","لم يُسمح بالإشعارات — فعّلها من إعدادات المتصفح للموقع":"Bildirimlere izin verilmedi — tarayıcının site ayarlarından etkinleştirin","فُعّلت الإشعارات على هذا الجهاز":"Bildirimler bu cihazda etkinleştirildi","فُعّلت إشعارات النظام (الإرسال في الخلفية يحتاج تشغيل SQL 30 ودالة الإرسال)":"Sistem bildirimleri etkinleştirildi (arka planda gönderim için SQL 30 ve gönderim fonksiyonu gerekir)","تعذّر تسجيل الاشتراك: ":"Abonelik kaydedilemedi: ","حلقات أنوار الهداية":"Envâr-ül Hidâye Halkaları","تم تفعيل الإشعارات بنجاح ✅":"Bildirimler başarıyla etkinleştirildi ✅","أُوقف إرسال الإشعارات إلى هذا الجهاز":"Bu cihaza bildirim gönderimi durduruldu","إشعار تجريبي":"Deneme bildirimi","هكذا ستظهر إشعارات التطبيق على جهازك":"Uygulama bildirimleri cihazınızda böyle görünecek","فعّل الإشعارات أولاً":"Önce bildirimleri etkinleştirin","إشعارات الهاتف والنظام":"Telefon ve sistem bildirimleri","على الآيفون: افتح الموقع في Safari ← مشاركة ← «إضافة إلى الشاشة الرئيسية»، ثم افتح التطبيق من الأيقونة وفعّل الإشعارات.":"iPhone'da: siteyi Safari'de açın ← Paylaş ← «Ana Ekrana Ekle», sonra uygulamayı simgesinden açıp bildirimleri etkinleştirin.","هذا المتصفح لا يدعم إشعارات النظام.":"Bu tarayıcı sistem bildirimlerini desteklemiyor.","✅ مفعّلة على هذا الجهاز: تصلك إشعارات مع نغمة واهتزاز حتى والتطبيق مغلق.":"✅ Bu cihazda etkin: uygulama kapalıyken bile bildirimler zil sesi ve titreşimle gelir.","⛔ محظورة من المتصفح — فعّلها من إعدادات الموقع ثم أعد المحاولة.":"⛔ Tarayıcı tarafından engellendi — site ayarlarından etkinleştirip tekrar deneyin.","فعّل الإشعارات لتصلك التنبيهات (طلبات التعديل والإجازات والإعلانات…) مع نغمة، مثل أي تطبيق آخر.":"Düzenleme ve izin talepleri, duyurular gibi uyarıların diğer uygulamalarda olduğu gibi zil sesiyle size ulaşması için bildirimleri etkinleştirin.","تجربة الإشعار والنغمة":"Bildirimi ve sesi dene","إيقاف على هذا الجهاز":"Bu cihazda durdur","تفعيل الإشعارات":"Bildirimleri etkinleştir","🔔 النغمة: تعمل":"🔔 Zil sesi: açık","🔕 النغمة: صامتة":"🔕 Zil sesi: sessiz"});
 Object.assign(TR,{"لم يسمع":"Dinlemedi","عنده اختبار":"Sınavı var"," — لا تسميع في هذه الحصة":" — bu derste okuma yok"," لا يسمع":" dinlemiyor"," عنده اختبار باستمرار":" art arda sınavı var","لم يسمع ":"Dinlemedi: ","عنده اختبار ":"Sınavı var: "," مرات متتالية — تابع الطالب مع ولي أمره":" kez üst üste — öğrenciyi velisiyle takip edin","غائب — لا تسميع":"Yok — okuma yok"});
 Object.assign(TR,{"يمكنك طلب فتح حصة، فيصل الطلب إلى مشرف مركزك ليوافق أو يرفض.":"Ders açma talebinde bulunabilirsiniz; talep merkez denetmeninize iletilir, o da onaylar veya reddeder.","طلبك قيد المراجعة من المشرف — ستصلك نتيجته في الإشعارات.":"Talebiniz denetmen tarafından inceleniyor — sonuç bildirimlerinizde görünecek.","طلب فتح حصة":"Ders açma talebi","لا يمكن فتح الحصة الآن":"Ders şu anda açılamaz","سبب طلب فتح الحصة":"Ders açma talebinin sebebi","اكتب سبب طلب فتح الحصة.":"Ders açma talebinin sebebini yazın.","أُرسل طلب فتح الحصة إلى مشرف المركز":"Ders açma talebi merkez denetmenine gönderildi","تمت الموافقة — يمكن للمعلم فتح الحصة":"Onaylandı — öğretmen dersi açabilir","طلبات تعديل الحصص بعد انتهاء المدة، وطلبات فتح حصة خارج الجدول":"Süre dolduktan sonra ders düzenleme talepleri ve programdışı ders açma talepleri"," طلب بانتظار موافقتك":" talep onayınızı bekliyor","طلبات تعديل أو فتح حصة من المعلمين":"Öğretmenlerden gelen düzenleme veya ders açma talepleri","وافق المشرف على فتح الحصة":"Denetmen dersin açılmasını onayladı","رُفض طلب فتح الحصة":"Ders açma talebi reddedildi","وافق المشرف على تعديل الحصة":"Denetmen ders düzenlemeyi onayladı","رُفض طلب تعديل الحصة":"Ders düzenleme talebi reddedildi"});
+Object.assign(TR,{"رفضت قاعدة البيانات الحفظ: ": "Veritabanı kaydı reddetti: ", "فُعّلت إشعارات النظام والنغمة. إشعارات الخلفية تحتاج تشغيل STEP-8 في Supabase.": "Sistem bildirimleri ve zil sesi etkinleştirildi. Arka plan bildirimleri için Supabase'de STEP-8 çalıştırılmalı.", "فُعّلت إشعارات النظام والنغمة، لكن تعذّر تفعيل إشعارات الخلفية: ": "Sistem bildirimleri ve zil sesi etkinleştirildi, ancak arka plan bildirimleri etkinleştirilemedi: ", "تم تفعيل الإشعارات على هذا الجهاز ✅": "Bildirimler bu cihazda etkinleştirildi ✅"});
 var AL=/[\u0600-\u06FF]/, EX=Object.create(null), BK=Object.create(null);
 Object.keys(TR).forEach(function(k){ EX[k]=TR[k];
   if(k.length>=3){ var m=/[\u0600-\u06FF]+/.exec(k); if(m){ (BK[m[0]]=BK[m[0]]||[]).push({k:k,o:m.index}); } } });
