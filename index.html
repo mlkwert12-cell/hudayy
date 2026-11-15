@@ -1551,7 +1551,7 @@ function field(f, v){
   }else if(f.t==='chk'){
     c='<label class="chk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="'+id+'" name="'+f.k+'" value="1"'+(val?' checked':'')+'> '+esc(f.l)+'</label>';
   }else if(f.t==='textarea'){
-    c='<textarea id="'+id+'" name="'+f.k+'">'+esc(val)+'</textarea>';
+    c='<textarea id="'+id+'" name="'+f.k+'"'+req+'>'+esc(val)+'</textarea>';
   }else{
     c='<input id="'+id+'" name="'+f.k+'" type="'+(f.t||'text')+'" value="'+esc(val)+'"'+req+
       (f.ro?' readonly':'')+
@@ -5785,6 +5785,7 @@ function newSessionState(){
   };
 }
 /* التسميع الفردي يظهر فقط في «متابعة فردية» (أو في حصة قديمة فيها تسميع محفوظ) */
+function devSessRule(k, def){ try{ var r=((S.settings||{}).dev||{}).rules||{}; return r[k]===undefined?def:r[k]; }catch(e){ return def; } }
 function sessNeedRec(x){
   return ed_hasBase(x,'fardi') || !!((x&&x.recitations)||[]).length || !!Object.keys((x&&x.recStatus)||{}).length;
 }
@@ -6327,7 +6328,7 @@ function vSessionForm(){
     row += '<div class="sess-grid" style="margin-top:8px">'+
       (m === 'a'
         ? '<span class="note">'+(needRec?'غائب — لا تسميع':'غائب')+'</span>'
-        : (needRec
+        : (needRec && !(devSessRule('recReqPresent','on')!=='off' && m!=='p' && m!=='l')
           ? '<button type="button" class="btn sm" data-act="sessAddRec" data-sid="'+esc(sid)+'" data-suggest="'+suggest+'">'+
               ico(isR?'quranbook':'quran')+(sessRecs.length?'تعديل التسميع':(isR?'تسميع (رشيدي)':'تسميع'))+
             '</button>'+
@@ -6625,6 +6626,12 @@ ACT.saveSession = function(){
   });
   var unm = students.filter(function(e){return !marks[e.studentId];});
   var nrc = students.filter(function(e){return needRecS && (marks[e.studentId]==='p'||marks[e.studentId]==='l') && !recBy[e.studentId] && !statBy[e.studentId];});
+  var _force = devSessRule('recForce','block');
+  if(_force==='off') nrc = [];
+  if(_force==='block' && !auto && nrc.length){
+    toast('سجّل تسميعاً أو «لم يسمع/عنده اختبار» لكل طالب حاضر قبل الحفظ — المتبقي: '+nrc.length+' ('+nrc.slice(0,3).map(function(e){return sName(e.studentId);}).join('، ')+(nrc.length>3?'…':'')+')');
+    return;
+  }
   var incomplete = unm.length>0 || nrc.length>0;
   /* اعتماد تلقائي دون موافقة مشرف؛ وبداية مدة التعديل (doneAt) تُثبَّت عند أول اكتمال ولا تتجدد بإعادة الحفظ */
   var sStatus = incomplete?(auto?'مغلقة':'جارية'):'تمت';
@@ -7869,6 +7876,7 @@ function certMarkup(c){
    ============================================================ */
 function standalone(title, body, page){
   var h0=standalone0(title, body, page);
+  try{ if(typeof fontHeadHtml==='function') h0=h0.replace('</head>', fontHeadHtml()+'</head>'); }catch(e){}
   if(page!=='cert') return h0;
   return h0.replace('</head>','<style>.cert{width:1123px!important;max-width:none!important;height:794px;margin:0 auto}</style></head>')
     .replace('</body>','<script>(function(){var W=1123;function f(){var c=document.querySelector(".cert");if(!c)return;c.style.zoom=Math.min(1,(document.documentElement.clientWidth-24)/W);}window.addEventListener("resize",f);window.addEventListener("beforeprint",function(){var c=document.querySelector(".cert");if(c)c.style.zoom=1;});window.addEventListener("afterprint",f);f();})();</scr'+'ipt></body>');
@@ -17773,6 +17781,1378 @@ VIEWS.students=_pwxWrap(VIEWS.students,'student');
 VIEWS.teachers=_pwxWrap(VIEWS.teachers,'teacher');
 VIEWS.supervisors=_pwxWrap(VIEWS.supervisors,'supervisor');
 /* ============================================================
+   25_dev_console.js — «حساب المبرمج» ولوحة التحكم الكاملة
+   • الدور: role='admin' في قاعدة البيانات يظهر باسم «مبرمج» ومستواه فوق المدير العام.
+   • كل ما يُعدَّل هنا يُحفظ في settings/main (الحقل dev + حقول موجودة) فيصل لكل الحسابات تلقائياً:
+       dev.brand   {logo, colors}      الهوية والألوان والشعار
+       dev.rules   {recStreak, tattDefault, openGate}
+       dev.labels  {أصل: بديل}         تغيير نصوص الواجهة العربية
+       dev.hiddenNav [ids]             إخفاء أقسام من القائمة
+   • الخادم (SQL 32) يمنع غير المبرمج من تغيير settings.dev.
+   ============================================================ */
+ROLES.admin = {ar:'مبرمج', level:7, color:'gold', icon:'sup'};
+function isDev(){ return myRole()==='admin'; }
+function DV(){ return (S.settings && S.settings.dev) || {}; }
+var DEV_DEFAULT_NAME = 'حلقات أنوار الهداية';
+var NAV_ALL = NAV.slice();
+
+/* ---------- ألوان ---------- */
+var DEV_COLORS = [
+  ['accent',   'اللون الأساسي',            '#12958F'],
+  ['accentSoft','اللون الأساسي الفاتح',     '#E1F5F3'],
+  ['side',     'خلفية القائمة الجانبية',    '#E6F6F4'],
+  ['sideInk',  'نص القائمة الجانبية',       '#1F4D4A'],
+  ['amber',    'لون التمييز (الذهبي)',      '#B98A2E'],
+  ['good',     'لون النجاح',                '#2E9460'],
+  ['bad',      'لون الخطأ والتنبيه',        '#C9473E']
+];
+function devHex(x){ return /^#[0-9a-fA-F]{6}$/.test(String(x||'')) ? String(x).toUpperCase() : ''; }
+function devRgb(h){ h=devHex(h); return h?[parseInt(h.substr(1,2),16),parseInt(h.substr(3,2),16),parseInt(h.substr(5,2),16)]:[0,0,0]; }
+function devMix(a,b,t){ // t من 0 (a) إلى 1 (b)
+  var x=devRgb(a), y=devRgb(b), r=[0,1,2].map(function(i){return Math.round(x[i]+(y[i]-x[i])*t);});
+  return '#'+r.map(function(v){return ('0'+v.toString(16)).slice(-2);}).join('').toUpperCase();
+}
+function devThemeCss(brand, layout){
+  brand = brand || {};
+  var c = brand.colors || {}, L = '', D = '';
+  var ac = devHex(c.accent), soft = devHex(c.accentSoft), side = devHex(c.side), sInk = devHex(c.sideInk);
+  var am = devHex(c.amber), go = devHex(c.good), ba = devHex(c.bad);
+  if(ac){
+    L += '--accent:'+ac+';--s2:'+ac+';';
+    L += '--accent-soft:'+(soft||devMix(ac,'#FFFFFF',.88))+';';
+    L += '--side:'+(side||devMix(ac,'#FFFFFF',.9))+';--side-ink:'+(sInk||devMix(ac,'#000000',.55))+';';
+    L += '--side-on:'+devMix(ac,'#FFFFFF',.78)+';--side-dim:'+devMix(ac,'#000000',.2)+';';
+    D += '--accent:'+devMix(ac,'#FFFFFF',.3)+';--s2:'+devMix(ac,'#FFFFFF',.5)+';--accent-soft:'+devMix(ac,'#244240',.6)+';';
+    D += '--side:'+devMix(ac,'#000000',.72)+';--side-ink:#EAF5F3;--side-on:'+devMix(ac,'#000000',.5)+';';
+  } else {
+    if(soft) L += '--accent-soft:'+soft+';';
+    if(side) L += '--side:'+side+';';
+    if(sInk) L += '--side-ink:'+sInk+';';
+  }
+  if(am){ L += '--amber:'+am+';--amber-soft:'+devMix(am,'#FFFFFF',.85)+';'; D += '--amber:'+devMix(am,'#FFFFFF',.3)+';--amber-soft:'+devMix(am,'#000000',.7)+';'; }
+  if(go){ L += '--good:'+go+';--good-soft:'+devMix(go,'#FFFFFF',.86)+';'; D += '--good:'+devMix(go,'#FFFFFF',.3)+';--good-soft:'+devMix(go,'#000000',.7)+';'; }
+  if(ba){ L += '--bad:'+ba+';--bad-soft:'+devMix(ba,'#FFFFFF',.88)+';'; D += '--bad:'+devMix(ba,'#FFFFFF',.3)+';--bad-soft:'+devMix(ba,'#000000',.7)+';'; }
+  var lg = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(String(brand.logo||'')) ? brand.logo : '';
+  if(lg){ var u='url("'+lg+'")'; L += '--logo-img:'+u+';--wm-img:'+u+';'; D += '--logo-img:'+u+';--wm-img:'+u+';'; }
+  var ex = devLayoutCss(layout);
+  if(!L && !D && !ex) return '';
+  return (L||D ? ':root{'+L+'}\n:root[data-theme="dark"]{'+D+'}' : '') + (ex ? '\n'+ex : '');
+}
+/* ---------- حجم ومكان الأزرار ---------- */
+var DEV_ROLES = ['teacher','cs','rm','am','gm','admin','student','parent'];
+var DEV_ALIGN = {start:'flex-start', center:'center', end:'flex-end', between:'space-between'};
+function devLayoutCss(ly){
+  ly = ly || {}; var o = '';
+  var sc = num(ly.scale), rd = ly.radius, gp = ly.gap;
+  if(sc >= .7 && sc <= 1.8 && sc !== 1) o += '.btn{padding:'+(9*sc).toFixed(1)+'px '+(14*sc).toFixed(1)+'px;font-size:'+(15*sc).toFixed(1)+'px}.btn.sm{padding:'+(5*sc).toFixed(1)+'px '+(10*sc).toFixed(1)+'px;font-size:'+(13*sc).toFixed(1)+'px}.btn svg{width:'+(16*sc).toFixed(1)+'px;height:'+(16*sc).toFixed(1)+'px}';
+  if(rd !== undefined && rd !== '' && num(rd) >= 0 && num(rd) <= 40) o += '.btn{border-radius:'+Math.round(num(rd))+'px}';
+  if(gp !== undefined && gp !== '' && num(gp) >= 0 && num(gp) <= 40) o += '.btns,.mact{gap:'+Math.round(num(gp))+'px}';
+  if(DEV_ALIGN[ly.align]) o += '.btns,.mact{justify-content:'+DEV_ALIGN[ly.align]+'}';
+  if(ly.stickyBar) o += '.modal .mact,.card>.mact{position:sticky;bottom:0;background:var(--surface,var(--bg));padding:8px 0;z-index:2}';
+  var per = ly.per || {};
+  Object.keys(per).forEach(function(k){
+    if(!/^[A-Za-z0-9_]+$/.test(k)) return;
+    var v = per[k], rl = '', sel0 = '[data-act="'+k+'"]';
+    var at = String(v).split('@'); v = at[0];
+    if(at[1]){ rl = at[1].split(',').filter(function(r){return DEV_ROLES.indexOf(r)>=0;}).map(function(r){return 'body.role-'+r+' ';}); }
+    var sel = rl.length ? rl.map(function(r){return r+sel0;}).join(',') : sel0;
+    if(v==='hide') o += sel+'{display:none!important}';
+    else if(v==='sm') o += sel+'{padding:4px 9px!important;font-size:12px!important}';
+    else if(v==='lg') o += sel+'{padding:14px 22px!important;font-size:18px!important}';
+    else if(v==='first') o += sel+'{order:-1}';
+    else if(v==='last') o += sel+'{order:99}';
+    else if(v==='end') o += sel+'{margin-inline-start:auto}';
+  });
+  return o;
+}
+function devInjectCss(css){
+  var el = document.getElementById('devtheme');
+  if(!css){ if(el) el.remove(); return; }
+  if(!el){ el = document.createElement('style'); el.id = 'devtheme'; document.head.appendChild(el); }
+  if(el.textContent !== css) el.textContent = css;
+}
+try{ var _c0 = localStorage.getItem('devThemeCss'); if(_c0) devInjectCss(_c0); }catch(e){}
+
+/* ---------- تغيير النصوص العربية ---------- */
+var DL = {rx:null, map:{}, busy:false, obs:null};
+function devLabelMap(){
+  var m = {}, lb = DV().labels || {};
+  Object.keys(lb).forEach(function(k){ if(k && lb[k]!==undefined && String(lb[k]).length) m[k] = String(lb[k]); });
+  var nm = String((S.settings&&S.settings.institution)||'').trim();
+  if(nm && nm !== DEV_DEFAULT_NAME && !m[DEV_DEFAULT_NAME]) m[DEV_DEFAULT_NAME] = nm;
+  return m;
+}
+function devLabelsSet(map){
+  DL.map = map;
+  var ks = Object.keys(map).sort(function(a,b){return b.length-a.length;});
+  DL.rx = ks.length ? new RegExp(ks.map(function(k){return k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}).join('|'),'g') : null;
+  if(!DL.rx){ if(DL.obs){DL.obs.disconnect();DL.obs=null;} return; }
+  devLabelsApply(document.body);
+  if(!DL.obs && window.MutationObserver){
+    DL.obs = new MutationObserver(function(ms){
+      if(DL.busy || !DL.rx) return;
+      DL.busy = true;
+      try{ ms.forEach(function(m){
+        if(m.type==='characterData') devTextNode(m.target);
+        else m.addedNodes.forEach(function(n){ devLabelsApply(n); });
+      }); }finally{ DL.busy = false; }
+    });
+    DL.obs.observe(document.body,{childList:true,subtree:true,characterData:true});
+  }
+}
+function devTextNode(n){
+  if(!DL.rx || !n || n.nodeType!==3) return;
+  var p = n.parentNode; if(!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)) return;
+  if(p.closest && p.closest('#devlabels')) return;        // لا نغيّر حقل التعديل نفسه
+  var v = n.nodeValue; DL.rx.lastIndex = 0;
+  if(!DL.rx.test(v)) return;
+  DL.rx.lastIndex = 0;
+  n.nodeValue = v.replace(DL.rx, function(k){ return DL.map[k]; });
+}
+function devLabelsApply(root){
+  if(!DL.rx || !root) return;
+  var was = DL.busy; DL.busy = true;
+  try{
+    if(root.nodeType===3){ devTextNode(root); return; }
+    if(root.nodeType!==1) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n, list = [];
+    while((n = w.nextNode())) list.push(n);
+    list.forEach(devTextNode);
+    (root.querySelectorAll ? root.querySelectorAll('[placeholder],[title],[aria-label]') : []).forEach(function(el){
+      ['placeholder','title','aria-label'].forEach(function(a){
+        var v = el.getAttribute(a); if(!v) return;
+        DL.rx.lastIndex = 0; if(!DL.rx.test(v)) return; DL.rx.lastIndex = 0;
+        el.setAttribute(a, v.replace(DL.rx, function(k){ return DL.map[k]; }));
+      });
+    });
+  } finally { DL.busy = was; }
+}
+
+/* ---------- مزامنة الإعدادات (هوية/قواعد/قائمة/نصوص) ---------- */
+var DEV_SIG = null;
+function devSync(){
+  try{
+    var d = DV(), sig = JSON.stringify([d, S.settings && S.settings.institution, myRole()]);
+    if(sig === DEV_SIG) return;
+    DEV_SIG = sig;
+    var css = devThemeCss(d.brand, d.layout);
+    devInjectCss(css);
+    try{ if(css) localStorage.setItem('devThemeCss', css); else localStorage.removeItem('devThemeCss'); }catch(e){}
+    var r = d.rules || {};
+    REC_STREAK = (num(r.recStreak) >= 2) ? Math.round(num(r.recStreak)) : 3;
+    TATT_DEFAULT_DAYS = (r.tattDefault !== undefined && r.tattDefault !== '' && num(r.tattDefault) >= 0) ? Math.round(num(r.tattDefault)) : 3;
+    // القائمة: إخفاء أقسام (لغير المبرمج) + إظهار «لوحة المبرمج» للمبرمج
+    var hid = (d.hiddenNav || []), dev = isDev();
+    NAV.length = 0;
+    var hr = (d.navRole||{})[myRole()] || [];
+    NAV_ALL.forEach(function(n){ if(dev || n[0]==='dash' || (hid.indexOf(n[0]) < 0 && hr.indexOf(n[0]) < 0)) NAV.push(n); });
+    if(dev) NAV.push(['dev','لوحة المبرمج','المبرمج','set','الإدارة']);
+    cxRegister();
+    cxList().forEach(function(c){ if(cxVisible(c) && (c.where==='nav'||c.where==='both')) NAV.push(['cx_'+c.id, c.label, c.label, 'msg', 'اختصارات']); });
+    if(document.body){ DEV_ROLES.forEach(function(r){ document.body.classList.toggle('role-'+r, myRole()===r); }); }
+    devLabelsSet(devLabelMap());
+  }catch(e){}
+}
+var _render_p25 = render;
+render = function(){ devSync(); return _render_p25.apply(this, arguments); };
+
+/* ---------- حفظ ---------- */
+function devSave(patchDev, patchTop){
+  if(!isDev() || !canWrite()) return Promise.reject(new Error('غير مصرّح'));
+  var top = Object.assign({}, patchTop || {});
+  top.dev = Object.assign({}, patchDev || {});   // يستبدل كامل dev (المستدعي يمرّر الكائن الكامل) كي تُحفظ عمليات الحذف/الإرجاع
+  return saveSettings(top);
+}
+function devImgResize(file, max){
+  return new Promise(function(res, rej){
+    var fr = new FileReader();
+    fr.onerror = function(){ rej(new Error('تعذّرت قراءة الملف')); };
+    fr.onload = function(){
+      var im = new Image();
+      im.onerror = function(){ rej(new Error('الملف ليس صورة صالحة')); };
+      im.onload = function(){
+        var k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        res(c.toDataURL('image/png'));
+      };
+      im.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+
+/* ---------- الواجهة ---------- */
+function devTab(){ return (S.ui && S.ui.devTab) || 'brand'; }
+ACT.devTab = function(d){ S.ui.devTab = d.t || 'brand'; render(); };
+function vDev(){
+  if(!isDev()) return vh('لوحة المبرمج','غير مصرّح');
+  var t = devTab(), tabs = [['brand','الهوية والألوان'],['rules','القواعد والتوقيتات'],['layout','حجم ومكان الأزرار'],['custom','أزرار ووظائف جديدة'],['fonts','الخطوط'],['certlogo','شعارات الشهادة'],['fieldx','تخصيص الحقول (حذف/قائمة)'],['plans','الخطط والملفات'],['text','النصوص والميزات'],['forms','حقول النماذج'],['certqr','الشهادة والباركود'],['roles','أقسام الأدوار'],['tools','السجل والنسخ']];
+  var h = vh('لوحة المبرمج','تحكّم كامل بالتطبيق دون تعديل الكود — كل تغيير يصل لكل الحسابات تلقائياً');
+  h += '<div class="btns" style="margin:0 0 12px">'+tabs.map(function(x){
+    return '<button type="button" class="btn'+(t===x[0]?' pri':'')+'" data-act="devTab" data-t="'+x[0]+'">'+x[1]+'</button>';
+  }).join('')+'</div>';
+  if(t==='brand') h += devBrandCard();
+  else if(t==='rules') h += devRulesCard();
+  else if(t==='layout') h += devLayoutCard();
+  else if(t==='custom') h += devCustomCard();
+  else if(t==='fonts') h += devFontsCard();
+  else if(t==='certlogo') h += devCertLogosCard();
+  else if(t==='fieldx') h += devFieldxCard();
+  else if(t==='plans') h += devPlansCard();
+  else if(t==='forms') h += devFormsCard();
+  else if(t==='certqr') h += devCertQrCard();
+  else if(t==='roles') h += devRolesCard();
+  else if(t==='tools') h += devToolsCard();
+  else h += devTextCard();
+  return h;
+}
+VIEWS.dev = vDev;
+
+function devBrandCard(){
+  var b = DV().brand || {}, c = b.colors || {}, lg = (S.ui.devLogo !== undefined) ? S.ui.devLogo : (b.logo || '');
+  var h = '<form class="card" id="devbrand" novalidate><h2>الهوية البصرية</h2><div class="cfg">'+
+    '<div class="fld"><label>اسم المؤسسة</label><input name="institution" value="'+esc((S.settings&&S.settings.institution)||DEV_DEFAULT_NAME)+'"></div>'+
+    '<div class="fld"><label>الشعار (صورة PNG/JPG — يُصغَّر وتُحذف خلفيته البيضاء تلقائياً ويظهر في كل الشاشات والشهادات)</label>'+
+      '<input type="file" id="devlogofile" accept="image/png,image/jpeg,image/webp">'+
+      '<div style="margin-top:8px;display:flex;gap:10px;align-items:center">'+
+        (lg?'<img src="'+esc(lg)+'" alt="" style="width:64px;height:64px;object-fit:contain;border:1px solid var(--line);border-radius:12px;background:#fff">':'<span class="note">الشعار الأصلي</span>')+
+        (lg?'<button type="button" class="btn sm" data-act="devLogoClear">إزالة الشعار الجديد</button>':'')+
+      '</div></div>'+
+    '</div><h3 style="margin:14px 0 8px">الألوان</h3><div class="cfg" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px">'+
+    DEV_COLORS.map(function(x){
+      return '<div class="fld"><label>'+x[1]+'</label><input type="color" name="c_'+x[0]+'" value="'+esc(devHex(c[x[0]])||x[2])+'"></div>';
+    }).join('')+
+    '</div><p class="note" style="margin-top:8px">اللون الأساسي يولّد تلقائياً ألوان الوضع الليلي والقائمة إن لم تحدّدها يدوياً. الألوان الافتراضية لا تُحفظ.</p>'+
+    '<div class="mact" style="margin-top:14px"><button type="submit" class="btn pri">حفظ الهوية</button>'+
+    '<button type="button" class="btn" data-act="devBrandReset">إرجاع الهوية الأصلية</button></div></form>';
+  return h;
+}
+function devNumField(name, label, val, hint, min, max){
+  return '<div class="fld"><label>'+label+'</label><input type="number" name="'+name+'" min="'+min+'" max="'+max+'" step="any" value="'+esc(val===undefined||val===null?'':val)+'">'+(hint?'<span class="note">'+hint+'</span>':'')+'</div>';
+}
+function devRulesCard(){
+  var st = S.settings || {}, r = DV().rules || {}, pr = st.rules || {};
+  var h = '<form class="card" id="devrules" novalidate><h2>التوقيتات وقواعد الحصص</h2><div class="cfg">'+
+    devNumField('sessionEditHours','مدة تعديل الحصة بعد اكتمالها (ساعات)', st.sessionEditHours, 'فارغ = 24 ساعة، 0 = قفل فوري. يُطبَّق في الخادم.',0,1440)+
+    devNumField('sessionLockMin','الإغلاق التلقائي للحصة المفتوحة (دقائق)', st.sessionLockMin, '0 = معطّل',0,1440)+
+    '<div class="fld"><label>قيد وقت فتح الحصة (قبل بدء الدوام)</label><select name="openGate">'+
+      '<option value="on"'+(r.openGate==='off'?'':' selected')+'>مفعّل (حسب جدول الحلقة)</option>'+
+      '<option value="off"'+(r.openGate==='off'?' selected':'')+'>معطّل — يستطيع المعلم فتح الحصة في أي وقت</option></select></div>'+
+    devNumField('tattDefault','أيام السماح الافتراضية لتسجيل تفقد الحضور الفائت', r.tattDefault, 'الافتراضي 3',0,60)+
+    devNumField('recStreak','عدد مرات «لم يسمع/عنده اختبار» المتتالية قبل التنبيه', r.recStreak, 'الافتراضي 3',2,20)+
+    '<div class="fld"><label>أزرار التسميع و«لم يسمع/عنده اختبار»</label><select name="recReqPresent"><option value="on"'+(r.recReqPresent==='off'?'':' selected')+'>لا تظهر إلا بعد تسجيل حضور الطالب</option><option value="off"'+(r.recReqPresent==='off'?' selected':'')+'>تظهر دائماً</option></select></div>'+
+    '<div class="fld"><label>الطالب الحاضر بلا تسميع أو حالة</label><select name="recForce"><option value="block"'+((r.recForce==='warn'||r.recForce==='off')?'':' selected')+'>يُمنع حفظ الحصة حتى يُسجَّل له شيء</option><option value="warn"'+(r.recForce==='warn'?' selected':'')+'>يُحفظ دون إغلاق الحصة مع تنبيه</option><option value="off"'+(r.recForce==='off'?' selected':'')+'>لا قيد</option></select></div>'+
+    '</div><h3 style="margin:14px 0 8px">نقاط الطلاب</h3><div class="cfg" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px">'+
+    [['present','حاضر'],['late','متأخر'],['absent','غائب'],['good','جيد'],['vgood','جيد جداً'],['excellent','ممتاز'],['redo','إعادة'],['streakDays','أيام سلسلة الحضور'],['streakBonus','مكافأة السلسلة'],['examFactor','معامل الاختبار']].map(function(x){
+      return devNumField('pr_'+x[0], x[1], pr[x[0]], '', -1000, 1000);
+    }).join('')+
+    '</div><div class="mact" style="margin-top:14px"><button type="submit" class="btn pri">حفظ القواعد</button></div></form>';
+  return h;
+}
+function devLayoutCard(){
+  var ly = DV().layout || {}, per = ly.per || {};
+  var lines = Object.keys(per).map(function(k){ return k+' => '+per[k]; }).join('\n');
+  var opt = function(v,t,cur){ return '<option value="'+v+'"'+(cur===v?' selected':'')+'>'+t+'</option>'; };
+  var acts = Object.keys(ACT).filter(function(k){return /^[A-Za-z0-9_]+$/.test(k);}).sort();
+  return '<form class="card" id="devlayout" novalidate><h2>حجم ومكان الأزرار</h2><div class="cfg">'+
+    devNumField('scale','حجم كل الأزرار (1 = الحالي، 1.3 = أكبر، 0.85 = أصغر)', ly.scale, 'من 0.7 إلى 1.8',0.7,1.8)+
+    devNumField('radius','استدارة الزوايا (بكسل)', ly.radius, '0 = حادة، 20 = دائرية',0,40)+
+    devNumField('gap','المسافة بين الأزرار (بكسل)', ly.gap, '',0,40)+
+    '<div class="fld"><label>مكان صفوف الأزرار</label><select name="align">'+opt('','كما هو',ly.align||'')+opt('start','بداية السطر',ly.align)+opt('center','الوسط',ly.align)+opt('end','نهاية السطر',ly.align)+opt('between','موزّعة على العرض',ly.align)+'</select></div>'+
+    '<div class="fld"><label>أزرار الحفظ في النوافذ والنماذج</label><select name="stickyBar">'+opt('','كما هي',ly.stickyBar?'on':'')+opt('on','ثابتة أسفل الشاشة أثناء التمرير',ly.stickyBar?'on':'')+'</select></div>'+
+    '</div><h3 style="margin:14px 0 8px">زر بعينه</h3>'+
+    '<p class="note">سطر لكل زر بصيغة: <b>اسم الزر =&gt; الإجراء</b>. الإجراءات: <span dir="ltr">hide, sm, lg, first, last, end</span> ويمكن حصرها بأدوار: <span dir="ltr">hide @teacher,student</span> (إخفاء، صغير، كبير، أول الصف، آخر الصف، يُدفع لنهاية السطر). اسم الزر هو قيمة data-act (القائمة أدناه).</p>'+
+    '<details style="margin:6px 0"><summary>أسماء الأزرار المتاحة</summary><div dir="ltr" style="font-size:12px;columns:3 150px;margin-top:6px">'+acts.map(esc).join('<br>')+'</div></details>'+
+    '<textarea name="per" rows="5" style="width:100%;font:inherit" placeholder="saveSession => lg">'+esc(lines)+'</textarea>'+
+    '<div class="mact" style="margin-top:14px"><button type="submit" class="btn pri">حفظ</button><button type="button" class="btn" data-act="devLayoutReset">إرجاع الافتراضي</button></div></form>';
+}
+ACT.devLayoutReset = function(){
+  var d = Object.assign({}, DV()); delete d.layout;
+  var top = Object.assign({}, S.settings, {dev:d}); delete top.id;
+  Data.put('settings','main',top).then(function(){ DEV_SIG=null; toast('أُرجعت الأزرار للوضع الافتراضي'); render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
+};
+/* ---------- أزرار ووظائف جديدة ---------- */
+var CX_TYPES = ['link','wa','tel','page','view','act'];
+function cxList(){ return (DV().custom || []).filter(function(c){ return c && c.id && c.label; }); }
+function cxVisible(c){
+  var r = myRole(); if(r==='admin') return true;
+  return !c.roles || !c.roles.length || c.roles.indexOf(r) >= 0;
+}
+function cxUrl(c){
+  var v = String(c.value||'').trim();
+  if(c.type==='wa'){ v = v.replace(/[^0-9]/g,''); return v ? 'https://wa.me/'+v : ''; }
+  if(c.type==='tel'){ v = v.replace(/[^0-9+]/g,''); return v ? 'tel:'+v : ''; }
+  if(c.type==='link') return /^(https?:\/\/|mailto:|tel:)/i.test(v) ? v : '';
+  return '';
+}
+function cxRun(c){
+  if(c.type==='view'){ if(VIEWS[c.value]) { S.view = c.value; render(); } else toast('القسم غير موجود'); return; }
+  if(c.type==='act'){ if(typeof ACT[c.value]==='function') ACT[c.value]({}); else toast('الإجراء غير موجود'); return; }
+  if(c.type==='page'){ S.view = 'cx_'+c.id; render(); return; }
+  var u = cxUrl(c); if(u) window.open(u, '_blank', 'noopener'); else toast('الرابط غير صالح');
+}
+ACT.cxRun = function(d){ var c = cxList().filter(function(x){return x.id===d.i;})[0]; if(c) cxRun(c); };
+function cxButtons(where){
+  var l = cxList().filter(function(c){ return cxVisible(c) && (c.where==='both' || c.where===where); });
+  return l.map(function(c){ return '<button type="button" class="btn" data-act="cxRun" data-i="'+esc(c.id)+'">'+esc(c.label)+'</button>'; }).join('');
+}
+function cxPage(c){
+  var h = vh(c.label, '');
+  var txt = String(c.text||'').trim();
+  h += '<div class="card">'+(txt ? '<p style="white-space:pre-wrap">'+esc(txt)+'</p>' : '')+
+       (cxUrl(c)||c.type==='act'||c.type==='view' ? '<div class="btns"><button type="button" class="btn pri" data-act="cxGo" data-i="'+esc(c.id)+'">'+esc(c.label)+'</button></div>' : '')+'</div>';
+  return h;
+}
+ACT.cxGo = function(d){ var c = cxList().filter(function(x){return x.id===d.i;})[0]; if(c){ var t=c.type; c = Object.assign({},c,{type:(t==='page'?'link':t)}); cxRun(c); } };
+function cxRegister(){
+  Object.keys(VIEWS).forEach(function(k){ if(k.indexOf('cx_')===0) delete VIEWS[k]; });
+  cxList().forEach(function(c){ VIEWS['cx_'+c.id] = function(){ return cxVisible(c) ? cxPage(c) : vh('غير مصرّح',''); }; });
+}
+function devCustomCard(){
+  var lines = cxList().map(function(c){ return [c.label, c.type, c.value||'', c.where||'dash', (c.roles||[]).join(',')||'all'].join(' | '); }).join('\n');
+  return '<form class="card" id="devcustom" novalidate><h2>أزرار ووظائف جديدة</h2>'+
+    '<p class="note">سطر لكل زر بصيغة: <b dir="ltr">الاسم | النوع | القيمة | المكان | الأدوار</b></p>'+
+    '<ul class="note" style="margin:6px 0 10px;padding-inline-start:18px">'+
+    '<li><b dir="ltr">link</b> فتح رابط (https:// أو mailto:)</li><li><b dir="ltr">wa</b> محادثة واتساب (القيمة رقم الهاتف بالصيغة الدولية)</li><li><b dir="ltr">tel</b> اتصال هاتفي</li>'+
+    '<li><b dir="ltr">page</b> صفحة نصية جديدة (القيمة: النص)</li><li><b dir="ltr">view</b> فتح قسم موجود في التطبيق (القيمة: اسم القسم)</li><li><b dir="ltr">act</b> تشغيل وظيفة موجودة في التطبيق (القيمة: اسمها)</li>'+
+    '<li>المكان: <b dir="ltr">nav</b> القائمة الجانبية، <b dir="ltr">dash</b> لوحة التحكم، <b dir="ltr">both</b> الاثنان</li>'+
+    '<li>الأدوار: <b dir="ltr">all</b> أو قائمة مفصولة بفواصل من <span dir="ltr">teacher, cs, rm, am, gm, student, parent</span></li></ul>'+
+    '<textarea name="custom" rows="8" style="width:100%;font:inherit" placeholder="واتساب الدعم | wa | 963912345678 | dash | teacher,student">'+esc(lines)+'</textarea>'+
+    '<div class="mact" style="margin-top:14px"><button type="submit" class="btn pri">حفظ</button></div></form>';
+}
+function devPlansCard(){
+  return '<div class="card"><h2>الخطط والمناهج</h2>'+
+    '<p class="note">استورد خطط الكتب والدروس والأهداف من ملف Excel، أو عدّلها من شاشة الكتب. تظهر الخطط فوراً للمعلمين حسب مستوى حلقاتهم.</p>'+
+    '<div class="btns" style="margin-top:10px">'+
+    '<button type="button" class="btn pri" data-act="nxTemplate">'+ico('dl')+'تنزيل قالب Excel لخطط الكتب</button>'+
+    '<button type="button" class="btn" data-act="plImport">'+ico('up')+'رفع ملف خطط (Excel)</button>'+
+    '<button type="button" class="btn" data-act="importBooksExcel">'+ico('up')+'استيراد كتب (Excel)</button>'+
+    '<button type="button" class="btn" data-act="nav" data-v="books">'+ico('books')+'تعديل الكتب والدروس</button>'+
+    '</div><p class="note" style="margin-top:10px">ملفات PDF: لا يقرؤها التطبيق مباشرة. أرسل الملف لـClaude في المحادثة ليحوّله إلى Excel جاهز للاستيراد.</p></div>';
+}
+function devTextCard(){
+  var d = DV(), lb = d.labels || {}, hid = d.hiddenNav || [];
+  var lines = Object.keys(lb).map(function(k){ return k+' => '+lb[k]; }).join('\n');
+  return '<form class="card" id="devtext" novalidate><h2>النصوص والمسميات</h2>'+
+    '<p class="note">سطر لكل تغيير بصيغة: <b>النص الحالي =&gt; النص الجديد</b>. يُستبدل في كل الشاشات (باللغة العربية). مثال: <span dir="ltr">حصة =&gt; جلسة</span></p>'+
+    '<textarea id="devlabels" name="labels" rows="8" style="width:100%;font:inherit" placeholder="النص الحالي => النص الجديد">'+esc(lines)+'</textarea>'+
+    '<h3 style="margin:14px 0 8px">الأقسام الظاهرة في القائمة</h3><p class="note">ألغِ التحديد لإخفاء قسم عن كل الحسابات (لا يتأثر حساب المبرمج).</p>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px">'+
+    NAV_ALL.filter(function(n){return n[0]!=='dash';}).map(function(n){
+      return '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="nav_'+esc(n[0])+'"'+(hid.indexOf(n[0])<0?' checked':'')+'> '+esc(n[1])+'</label>';
+    }).join('')+'</div>'+
+    '<div class="mact" style="margin-top:14px"><button type="submit" class="btn pri">حفظ</button></div></form>';
+}
+
+/* ---------- الأحداث ---------- */
+document.addEventListener('change', function(ev){
+  if(!ev.target || ev.target.id !== 'devlogofile') return;
+  var f = ev.target.files && ev.target.files[0]; if(!f) return;
+  if(f.size > 8*1024*1024){ toast('الصورة كبيرة (الحد 8 ميغابايت)'); return; }
+  devImgResize(f, 112).then(function(q){ S.ui.devLogoQr = q; });
+  devImgResize(f, 320).then(function(u){ S.ui.devLogo = u; render(); }, function(e){ toast(e.message || 'تعذّر قراءة الصورة'); });
+});
+ACT.devLogoClear = function(){ S.ui.devLogo = ''; S.ui.devLogoQr = ''; render(); };
+ACT.devBrandReset = function(){
+  if(!confirm('إرجاع الهوية (الشعار والألوان والاسم) إلى الأصل؟')) return;
+  var d = Object.assign({}, DV()); delete d.brand; delete S.ui.devLogo;
+  var top = Object.assign({}, S.settings, {dev:d, institution:DEV_DEFAULT_NAME}); delete top.id;
+  Data.put('settings','main',top).then(function(){ toast('أُرجعت الهوية الأصلية'); render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
+};
+document.addEventListener('submit', function(ev){
+  var id = ev.target && ev.target.id;
+  if(id!=='devbrand' && id!=='devrules' && id!=='devtext' && id!=='devlayout' && id!=='devcustom') return;
+  ev.preventDefault();
+  if(!isDev() || !canWrite()) return;
+  var f = ev.target, o = {};
+  new FormData(f).forEach(function(v,k){ o[k] = String(v==null?'':v); });
+  var p;
+  if(id==='devbrand'){
+    var colors = {};
+    DEV_COLORS.forEach(function(x){ var v = devHex(o['c_'+x[0]]); if(v && v !== x[2]) colors[x[0]] = v; });
+    var logo = (S.ui.devLogo !== undefined) ? S.ui.devLogo : ((DV().brand||{}).logo || '');
+    var brand = {}; if(Object.keys(colors).length) brand.colors = colors; if(logo){ brand.logo = logo; var ql = (S.ui.devLogoQr !== undefined) ? S.ui.devLogoQr : ((DV().brand||{}).qrLogo || ''); if(ql) brand.qrLogo = ql; }
+    var d2 = Object.assign({}, DV()); if(Object.keys(brand).length) d2.brand = brand; else delete d2.brand;
+    var top = Object.assign({}, S.settings, {dev:d2, institution:(o.institution||'').trim()||DEV_DEFAULT_NAME}); delete top.id;
+    p = Data.put('settings','main',top).then(function(){ delete S.ui.devLogo; delete S.ui.devLogoQr; toast('حُفظت الهوية — تظهر لكل الحسابات'); });
+  } else if(id==='devrules'){
+    var top2 = {}, rr = Object.assign({}, (DV().rules||{}));
+    function numOrDel(obj,k,v,min,max){ if(String(v).trim()===''){ delete obj[k]; return; } obj[k] = Math.max(min,Math.min(max,num(v))); }
+    numOrDel(top2,'sessionEditHours',o.sessionEditHours,0,1440); numOrDel(top2,'sessionLockMin',o.sessionLockMin,0,1440);
+    var merged = Object.assign({}, S.settings);
+    ['sessionEditHours','sessionLockMin'].forEach(function(k){ if(k in top2) merged[k] = top2[k]; else delete merged[k]; });
+    rr.openGate = (o.openGate==='off') ? 'off' : 'on'; if(rr.openGate==='on') delete rr.openGate;
+    numOrDel(rr,'tattDefault',o.tattDefault,0,60); numOrDel(rr,'recStreak',o.recStreak,2,20);
+    if(o.recReqPresent==='off') rr.recReqPresent='off'; else delete rr.recReqPresent;
+    if(o.recForce==='warn'||o.recForce==='off') rr.recForce=o.recForce; else delete rr.recForce;
+    var pr = Object.assign({}, (S.settings||{}).rules||{});
+    ['present','late','absent','good','vgood','excellent','redo','streakDays','streakBonus','examFactor'].forEach(function(k){
+      if(String(o['pr_'+k]||'').trim()!=='') pr[k] = num(o['pr_'+k]);
+    });
+    merged.rules = pr; merged.dev = Object.assign({}, DV(), {rules:rr}); delete merged.id;
+    p = Data.put('settings','main',merged).then(function(){ toast('حُفظت القواعد'); });
+  } else if(id==='devcustom'){
+    var cl = [], seen = {};
+    String(o.custom||'').split(/\r?\n/).forEach(function(line, i){
+      var a = line.split('|').map(function(x){return x.trim();}); if(a.length<2 || !a[0]) return;
+      if(CX_TYPES.indexOf(a[1])<0) return;
+      var id2 = 'b'+(i+1), val = a[2]||'';
+      var c = {id:id2, label:a[0].slice(0,60), type:a[1], where:(['nav','dash','both'].indexOf(a[3])>=0?a[3]:'dash')};
+      if(a[1]==='page') c.text = val.slice(0,2000); else c.value = val.slice(0,500);
+      var rs = (a[4]||'all').split(',').map(function(x){return x.trim();}).filter(function(x){return DEV_ROLES.indexOf(x)>=0;});
+      if(rs.length) c.roles = rs;
+      if(a[1]==='link' && !cxUrl(c)) return;
+      cl.push(c);
+    });
+    var d5 = Object.assign({}, DV()); if(cl.length) d5.custom = cl; else delete d5.custom;
+    var top5 = Object.assign({}, S.settings, {dev:d5}); delete top5.id;
+    p = Data.put('settings','main',top5).then(function(){ toast('حُفظت الأزرار والوظائف — تصل لكل الحسابات'); });
+  } else if(id==='devlayout'){
+    var ly = {};
+    [['scale',.7,1.8],['radius',0,40],['gap',0,40]].forEach(function(x){ if(String(o[x[0]]||'').trim()!=='') ly[x[0]] = Math.max(x[1],Math.min(x[2],num(o[x[0]]))); });
+    if(DEV_ALIGN[o.align]) ly.align = o.align;
+    if(o.stickyBar==='on') ly.stickyBar = true;
+    var per = {};
+    String(o.per||'').split(/\r?\n/).forEach(function(line){
+      var i = line.indexOf('=>'); if(i<1) return;
+      var a = line.slice(0,i).trim(), b = line.slice(i+2).trim();
+      var bb = b.split('@'); if(/^[A-Za-z0-9_]+$/.test(a) && ['hide','sm','lg','first','last','end'].indexOf(bb[0].trim())>=0) per[a] = bb[0].trim() + (bb[1] && bb[1].trim() ? '@'+bb[1].replace(/\s/g,'') : '');
+    });
+    if(Object.keys(per).length) ly.per = per;
+    var d4 = Object.assign({}, DV()); if(Object.keys(ly).length) d4.layout = ly; else delete d4.layout;
+    var top4 = Object.assign({}, S.settings, {dev:d4}); delete top4.id;
+    p = Data.put('settings','main',top4).then(function(){ toast('حُفظ حجم ومكان الأزرار — يصل لكل الحسابات'); });
+  } else {
+    var lbl = {};
+    String(o.labels||'').split(/\r?\n/).forEach(function(line){
+      var i = line.indexOf('=>'); if(i<1) return;
+      var a = line.slice(0,i).trim(), b = line.slice(i+2).trim();
+      if(a && b && a !== b) lbl[a] = b;
+    });
+    var hid = []; NAV_ALL.forEach(function(n){ if(n[0]!=='dash' && !('nav_'+n[0] in o)) hid.push(n[0]); });
+    var d3 = Object.assign({}, DV()); if(Object.keys(lbl).length) d3.labels = lbl; else delete d3.labels;
+    if(hid.length) d3.hiddenNav = hid; else delete d3.hiddenNav;
+    var top3 = Object.assign({}, S.settings, {dev:d3}); delete top3.id;
+    p = Data.put('settings','main',top3).then(function(){ toast('حُفظت النصوص والقائمة'); });
+  }
+  p.then(function(){ DEV_SIG = null; render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
+});
+
+/* بطاقة اختصارات في لوحة التحكم */
+var _dash_p25 = VIEWS.dash;
+VIEWS.dash = function(){
+  var h = _dash_p25.apply(this, arguments);
+  try{ var b = cxButtons('dash'); if(b) h += '<div class="card"><h2>اختصارات</h2><div class="btns">'+b+'</div></div>'; }catch(e){}
+  return h;
+};
+/* السماح بصفحات الأزرار الجديدة لكل المستويات */
+var _navAllowed_p25 = navAllowed;
+navAllowed = function(v){
+  if(String(v).indexOf('cx_')===0){ var c = cxList().filter(function(x){return 'cx_'+x.id===v;})[0]; return !!(c && cxVisible(c)); }
+  return _navAllowed_p25.apply(this, arguments);
+};
+/* ============================================================
+   26_certificate_qr.js — باركود (QR) احترافي بشعار المؤسسة يُولَّد تلقائياً لكل شهادة
+   • مولّد QR محلي (بايت، الإصدارات 1–40) — لا يحتاج إنترنت ولا مكتبة.
+   • تصحيح الأخطاء بمستوى H (30%) كي يبقى الرمز مقروءاً مع الشعار في المنتصف؛ الشعار لا يتجاوز ~5% من مساحة الرمز.
+   • نمط بصري: وحدات مستديرة بلون المؤسسة (تيل داكن) + عيون تحديد مستديرة + ختم أبيض بإطار ذهبي رفيع.
+   • موضعه في هامش الشهادة الجانبي (خارج منطقة النص) وبموضع مطلق؛ لا يغيّر تخطيط الشهادة ولا يزاحم أي عنصر.
+   • يتحكم به المبرمج من «لوحة المبرمج ← الشهادة والباركود»: تشغيل/إيقاف، الحجم، اللون، الموضع، الشعار، العبارة.
+   • الرمز يحمل رابط التطبيق + #v=<معرّف الشهادة>. عند مسحه:
+       - مسجّل الدخول: يُفحص السجل المحلي.
+       - غير مسجّل: يُستدعى RPC verify_certificate (SQL 33) فيعرض صحة الشهادة دون أي بيانات حساسة.
+   ============================================================ */
+var QR_LOGO_SMALL = 'data:image/png;base64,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';
+var QR = (function(){
+  /* كلمات التصحيح لكل كتلة + عدد الكتل، لمستويي M وH (الإصدارات 1–40) */
+  var ECC = {
+    M: {id:0, cw:[-1,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26,26,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28],
+        blk:[-1,1,1,1,2,2,4,4,4,5,5,5,8,9,9,10,10,11,13,14,16,17,17,18,20,21,23,25,26,28,29,31,33,35,37,38,40,43,45,47,49]},
+    H: {id:2, cw:[-1,17,28,22,16,22,28,26,26,24,28,24,28,22,24,24,30,28,28,26,28,30,24,30,30,30,30,28,30,30,30,30,30,30,30,30,30,30,30,30,30],
+        blk:[-1,1,1,2,4,4,4,5,6,8,8,11,11,16,16,18,16,19,21,25,25,25,34,30,32,35,37,40,42,45,48,51,54,57,60,63,66,70,74,77,81]}
+  };
+  function rawModules(v){
+    var r = (16*v+128)*v+64;
+    if(v>=2){ var n = Math.floor(v/7)+2; r -= (25*n-10)*n-55; if(v>=7) r -= 36; }
+    return r;
+  }
+  function dataCw(v, E){ return Math.floor(rawModules(v)/8) - E.cw[v]*E.blk[v]; }
+  var EXP = [], LOG = [];
+  (function(){ var x = 1; for(var i=0;i<255;i++){ EXP[i]=x; LOG[x]=i; x<<=1; if(x&0x100) x^=0x11D; } for(i=255;i<512;i++) EXP[i]=EXP[i-255]; })();
+  function gmul(a,b){ return (a===0||b===0) ? 0 : EXP[LOG[a]+LOG[b]]; }
+  function rsDiv(deg){ var r=[]; for(var i=0;i<deg-1;i++) r.push(0); r.push(1); var root=1;
+    for(i=0;i<deg;i++){ for(var j=0;j<r.length;j++){ r[j]=gmul(r[j],root); if(j+1<r.length) r[j]^=r[j+1]; } root=gmul(root,2); } return r; }
+  function rsRem(data, div){ var res = div.map(function(){return 0;});
+    data.forEach(function(b){ var f = b ^ res.shift(); res.push(0); div.forEach(function(c,i){ res[i]^=gmul(c,f); }); }); return res; }
+  function utf8(s){ return Array.prototype.slice.call(unescape(encodeURIComponent(s))).map(function(c){return c.charCodeAt(0);}); }
+
+  function encode(text, level){
+    var E = ECC[level==='M' ? 'M' : 'H'];
+    var bytes = utf8(text), v;
+    for(v=1; v<=40; v++){
+      var cc = v<10 ? 8 : 16;
+      if(4+cc+bytes.length*8 <= dataCw(v,E)*8) break;
+    }
+    if(v>40) return null;
+    var bits = [];
+    function put(val,len){ for(var i=len-1;i>=0;i--) bits.push((val>>>i)&1); }
+    put(4,4); put(bytes.length, v<10?8:16); bytes.forEach(function(b){ put(b,8); });
+    var capBits = dataCw(v,E)*8;
+    put(0, Math.min(4, capBits-bits.length));
+    put(0, (8-bits.length%8)%8);
+    for(var pad=0xEC; bits.length<capBits; pad^=0xEC^0x11) put(pad,8);
+    var data = []; for(var i=0;i<bits.length;i+=8){ var b=0; for(var k=0;k<8;k++) b=(b<<1)|bits[i+k]; data.push(b); }
+    // كتل + تصحيح
+    var nb = E.blk[v], ec = E.cw[v], raw = Math.floor(rawModules(v)/8), nShort = nb - raw%nb, shortLen = Math.floor(raw/nb);
+    var blocks = [], div = rsDiv(ec), pos = 0;
+    for(i=0;i<nb;i++){ var dl = shortLen-ec+(i<nShort?0:1), d = data.slice(pos,pos+dl); pos+=dl; var e = rsRem(d,div); if(i<nShort) d.push(0); blocks.push(d.concat(e)); }
+    var out = [];
+    for(i=0;i<blocks[0].length;i++) blocks.forEach(function(bl,j){ if(i!==shortLen-ec || j>=nShort) out.push(bl[i]); });
+    // مصفوفة
+    var n = v*4+17, M = [], F = [];
+    for(i=0;i<n;i++){ M.push(new Array(n).fill(false)); F.push(new Array(n).fill(false)); }
+    function setF(x,y,d){ M[y][x]=d; F[y][x]=true; }
+    for(i=0;i<n;i++){ setF(6,i,i%2===0); setF(i,6,i%2===0); }
+    [[3,3],[n-4,3],[3,n-4]].forEach(function(c){ for(var dy=-4;dy<=4;dy++) for(var dx=-4;dx<=4;dx++){ var x=c[0]+dx,y=c[1]+dy; if(x<0||y<0||x>=n||y>=n) continue; var dist=Math.max(Math.abs(dx),Math.abs(dy)); setF(x,y,dist!==2&&dist!==4); } });
+    var al = []; if(v>1){ var na=Math.floor(v/7)+2, step=(v===32)?26:Math.ceil((v*4+4)/(na*2-2))*2; al=[6]; for(var p=n-7;al.length<na;p-=step) al.splice(1,0,p); }
+    al.forEach(function(ax,ai){ al.forEach(function(ay,aj){ if((ai===0&&aj===0)||(ai===0&&aj===al.length-1)||(ai===al.length-1&&aj===0)) return;
+      for(var dy=-2;dy<=2;dy++) for(var dx=-2;dx<=2;dx++) setF(ax+dx,ay+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1); }); });
+    function fmt(mask){ var d=(E.id<<3)|mask; var r=d; for(var q=0;q<10;q++) r=(r<<1)^((r>>>9)*0x537); var bitsF=((d<<10)|r)^0x5412;
+      for(var t=0;t<=5;t++) setF(8,t,((bitsF>>>t)&1)!==0); setF(8,7,((bitsF>>>6)&1)!==0); setF(8,8,((bitsF>>>7)&1)!==0); setF(7,8,((bitsF>>>8)&1)!==0);
+      for(t=9;t<15;t++) setF(14-t,8,((bitsF>>>t)&1)!==0);
+      for(t=0;t<8;t++) setF(n-1-t,8,((bitsF>>>t)&1)!==0); for(t=8;t<15;t++) setF(8,n-15+t,((bitsF>>>t)&1)!==0); setF(8,n-8,true); }
+    fmt(0);
+    if(v>=7){ var rr=v; for(i=0;i<12;i++) rr=(rr<<1)^((rr>>>11)*0x1F25); var vb=(v<<12)|rr;
+      for(i=0;i<18;i++){ var bit=((vb>>>i)&1)!==0, a=n-11+i%3, bq=Math.floor(i/3); setF(a,bq,bit); setF(bq,a,bit); } }
+    // وضع البيانات
+    var bitsAll = []; out.forEach(function(b){ for(var k=7;k>=0;k--) bitsAll.push((b>>>k)&1); });
+    var idx = 0;
+    for(var right=n-1; right>=1; right-=2){ if(right===6) right=5;
+      for(var vert=0; vert<n; vert++) for(var j=0;j<2;j++){ var x=right-j, up=((right+1)&2)===0, y=up?n-1-vert:vert;
+        if(!F[y][x] && idx<bitsAll.length){ M[y][x]=bitsAll[idx++]===1; } } }
+    function applyMask(mask){ for(var y=0;y<n;y++) for(var x=0;x<n;x++){ if(F[y][x]) continue; var inv;
+      switch(mask){case 0:inv=(x+y)%2===0;break;case 1:inv=y%2===0;break;case 2:inv=x%3===0;break;case 3:inv=(x+y)%3===0;break;case 4:inv=(Math.floor(x/3)+Math.floor(y/2))%2===0;break;case 5:inv=x*y%2+x*y%3===0;break;case 6:inv=(x*y%2+x*y%3)%2===0;break;default:inv=((x+y)%2+x*y%3)%2===0;}
+      if(inv) M[y][x]=!M[y][x]; } }
+    function penalty(){ var s=0,x,y,run,c;
+      for(var dir=0;dir<2;dir++){ for(var a=0;a<n;a++){ run=1; for(var b=1;b<n;b++){ var cur=dir?M[b][a]:M[a][b], prv=dir?M[b-1][a]:M[a][b-1]; if(cur===prv){ run++; if(run===5) s+=3; else if(run>5) s++; } else run=1; } } }
+      for(y=0;y<n-1;y++) for(x=0;x<n-1;x++){ c=M[y][x]; if(c===M[y][x+1]&&c===M[y+1][x]&&c===M[y+1][x+1]) s+=3; }
+      /* القاعدة 3: نمط يشبه عين التحديد (1:1:3:1:1) محاطاً بأربع وحدات فاتحة — كل ظهور 40 نقطة */
+      var P1=[0,0,0,0,1,0,1,1,1,0,1], P2=[1,0,1,1,1,0,1,0,0,0,0];
+      for(var dr=0;dr<2;dr++) for(var l=0;l<n;l++){
+        var ln=[0,0,0,0]; for(var u=0;u<n;u++) ln.push((dr?M[u][l]:M[l][u])?1:0); ln.push(0,0,0,0);
+        for(var w=0;w+11<=ln.length;w++){
+          var m1=true,m2=true; for(var z=0;z<11;z++){ if(ln[w+z]!==P1[z]) m1=false; if(ln[w+z]!==P2[z]) m2=false; if(!m1&&!m2) break; }
+          if(m1) s+=40; if(m2) s+=40;
+        }
+      }
+      var dark=0; for(y=0;y<n;y++) for(x=0;x<n;x++) if(M[y][x]) dark++;
+      s += (Math.ceil(Math.abs(dark*20-n*n*10)/(n*n))-1)*10; return s; }
+    var best=0, bp=1e9;
+    for(var m=0;m<8;m++){ applyMask(m); fmt(m); var pn=penalty(); if(pn<bp){bp=pn;best=m;} applyMask(m); }
+    applyMask(best); fmt(best);
+    return M;
+  }
+
+  /* ---------- الرسم ---------- */
+  var UID = 0;
+  function lum(h){ // سطوع نسبي 0..1
+    var c=[1,3,5].map(function(i){ var v=parseInt(h.substr(i,2),16)/255; return v<=.03928 ? v/12.92 : Math.pow((v+.055)/1.055,2.4); });
+    return .2126*c[0]+.7152*c[1]+.0722*c[2];
+  }
+  /* لون الوحدات: يجب أن يكون داكناً بما يكفي للمسح، وإلا يُستبدل بلون المؤسسة الافتراضي */
+  function safeDark(c){ return (/^#[0-9a-fA-F]{6}$/.test(String(c||'')) && lum(c)<=.2) ? c : '#0B5F5A'; }
+  /*  svg(text, {px, color, logo, logoRatio, ecc, shape})
+      - logo: data URL صورة (png/jpeg/webp) تُوضع في المنتصف؛ بدونه يكون الرمز عادياً.
+      - shape: 'round' (افتراضي) أو 'square'. */
+  function svg(text, o){
+    o = o || {};
+    var lg = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(String(o.logo||'')) ? o.logo : '';
+    var M = encode(text, lg ? 'H' : (o.ecc==='M' ? 'M' : 'H')); if(!M) return '';
+    var n = M.length, q = 2, px = o.px || 96, col = safeDark(o.color), s = n+q*2, id = 'q'+(++UID);
+    var round = o.shape !== 'square';
+    var ratio = Math.min(.26, Math.max(.14, num0(o.logoRatio, .21)));
+    var rClear = lg ? (n*ratio/2 + .9) : 0, c0 = n/2;
+    function inFinder(x,y){ return (x<8&&y<8) || (x>=n-8&&y<8) || (x<8&&y>=n-8); }
+    function hole(x,y){ if(!lg) return false; var dx=x+.5-c0, dy=y+.5-c0; return dx*dx+dy*dy < rClear*rClear; }
+    var d = '';
+    for(var y=0;y<n;y++){
+      var run = -1;
+      for(var x=0;x<=n;x++){
+        var on = x<n && M[y][x] && !inFinder(x,y) && !hole(x,y);
+        if(on){ if(run<0) run=x; }
+        else if(run>=0){
+          var len = x-run;
+          d += round ? 'M'+(run+q+.14)+' '+(y+q+.14)+'h'+(len-.28)+'v.72h-'+(len-.28)+'z'
+                     : 'M'+(run+q)+' '+(y+q)+'h'+len+'v1h-'+len+'z';
+          run = -1;
+        }
+      }
+    }
+    var out = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 '+s+' '+s+'" width="'+px+'" height="'+px+'" role="img" aria-label="QR">'+
+      '<rect width="'+s+'" height="'+s+'" fill="#fff"/>'+
+      '<path d="'+d+'" fill="'+col+'"'+(round?' stroke="'+col+'" stroke-width=".28" stroke-linejoin="round"':'')+'/>';
+    // عيون التحديد: مربعة عمداً (أضمن مسحاً على كل القارئات؛ جُرّب التدوير فرفضته بعض القارئات)
+    [[0,0],[n-7,0],[0,n-7]].forEach(function(p){
+      var ox = p[0]+q, oy = p[1]+q;
+      out += '<path d="M'+ox+' '+oy+'h7v7h-7zM'+(ox+1)+' '+(oy+1)+'v5h5v-5z" fill="'+col+'" fill-rule="evenodd"/>'+
+             '<rect x="'+(ox+2)+'" y="'+(oy+2)+'" width="3" height="3" fill="'+col+'"/>';
+    });
+    // ختم الشعار
+    if(lg){
+      var cx = s/2, r = rClear - .15, ir = r - .45, isz = ir*2;
+      out += '<defs><clipPath id="'+id+'"><circle cx="'+cx+'" cy="'+cx+'" r="'+ir+'"/></clipPath></defs>'+
+        '<circle cx="'+cx+'" cy="'+cx+'" r="'+r+'" fill="#fff"/>'+
+        '<circle cx="'+cx+'" cy="'+cx+'" r="'+(r-.12)+'" fill="none" stroke="#B5760E" stroke-width=".22"/>'+
+        '<image href="'+lg+'" xlink:href="'+lg+'" x="'+(cx-ir)+'" y="'+(cx-ir)+'" width="'+isz+'" height="'+isz+'" clip-path="url(#'+id+')" preserveAspectRatio="xMidYMid slice"/>';
+    }
+    return out + '</svg>';
+  }
+  function num0(v, d){ var x = parseFloat(v); return isFinite(x) ? x : d; }
+  return {encode:encode, svg:svg, safeDark:safeDark};
+})();
+
+/* ---------- إعدادات الباركود (من لوحة المبرمج: dev.certQr) ---------- */
+function certQrCfg(){
+  var o = (S.settings && S.settings.dev && S.settings.dev.certQr) || {};
+  var sz = parseFloat(o.size);
+  return {
+    on: o.on !== false,
+    size: (isFinite(sz) && sz >= 70 && sz <= 130) ? Math.round(sz) : 92,
+    color: QR.safeDark(o.color),
+    pos: o.pos === 'br' ? 'br' : 'bl',
+    logo: o.logo !== false,
+    caption: o.caption !== false,
+    shape: o.shape === 'square' ? 'square' : 'round'
+  };
+}
+/* شعار مركز الرمز: شعار المبرمج المصغّر إن وُجد، وإلا شعار المؤسسة المصغّر الجاهز */
+function certQrLogo(){
+  try{ var b = (S.settings && S.settings.dev && S.settings.dev.brand) || {}; if(b.qrLogo) return b.qrLogo; }catch(e){}
+  return QR_LOGO_SMALL;
+}
+
+/* ---------- رابط التحقق ---------- */
+function certVerifyUrl(c){
+  var base = (location.origin && location.origin !== 'null' ? location.origin : '') + (location.pathname || '/');
+  return base + '#v=' + encodeURIComponent(c.id || '');
+}
+function certQrHtml(c){
+  if(!c || !c.id) return '';
+  var g = certQrCfg(); if(!g.on) return '';
+  var svg = QR.svg(certVerifyUrl(c), {px:g.size, color:g.color, logo:g.logo ? certQrLogo() : '', shape:g.shape});
+  if(!svg) return '';
+  var side = g.pos==='br' ? 'right:18px' : 'left:18px';
+  return '<div class="c-qr" style="position:absolute;bottom:18px;'+side+';z-index:2;width:'+(g.size+14)+'px;box-sizing:border-box;padding:6px 6px 5px;background:#fff;border:1px solid #D9C48F;border-radius:12px;box-shadow:0 1px 5px rgba(8,128,122,.14);text-align:center;direction:rtl">'+
+    '<div style="line-height:0">'+svg+'</div>'+
+    (g.caption ? '<div style="font-size:8.5px;line-height:1.25;color:#4B5E67;margin-top:3px">امسح للتحقق من الشهادة</div>' : '')+
+    '<div style="font-size:8.5px;line-height:1.2;color:#B5760E;font-weight:700;margin-top:1px">'+esc(certNo(c.certNo))+'</div></div>';
+}
+var _certMarkup_p26 = certMarkup;
+certMarkup = function(c){
+  var h = _certMarkup_p26.apply(this, arguments);
+  try{
+    var q = certQrHtml(c), k = h.lastIndexOf('</div>');
+    if(q && k > 0){ h = h.slice(0,k) + q + h.slice(k); h = h.replace('<div class="cert">','<div class="cert" style="position:relative">'); }
+  }catch(e){}
+  return h;
+};
+
+/* ---------- التحقق عند مسح الرمز ---------- */
+function certVerifyShow(res){
+  var old = document.getElementById('certverify'); if(old) old.remove();
+  var el = document.createElement('div'); el.id = 'certverify'; el.setAttribute('dir','rtl');
+  el.style.cssText = 'position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+  var ok = res && res.valid;
+  el.innerHTML = '<div style="background:var(--surface,#fff);color:var(--ink,#222);max-width:420px;width:100%;border-radius:16px;padding:22px;text-align:center;font-family:inherit">'+
+    '<div style="font-size:42px">'+(ok?'✅':'❌')+'</div>'+
+    '<h2 style="margin:6px 0">'+(ok?'شهادة صحيحة':'شهادة غير موجودة')+'</h2>'+
+    (ok ? '<p style="margin:4px 0"><b>'+esc(res.name||'')+'</b></p><p style="margin:4px 0">'+esc(res.title||'')+'</p><p style="margin:4px 0;opacity:.8">'+esc(res.date||'')+' · '+esc(res.no||'')+'</p><p style="margin:4px 0;opacity:.8">'+esc(res.org||'')+'</p>'
+        : '<p>لم نجد شهادة بهذا الرمز في سجلات المؤسسة.</p>')+
+    '<button type="button" class="btn pri" id="certverifyx" style="margin-top:12px">إغلاق</button></div>';
+  document.body.appendChild(el);
+  document.getElementById('certverifyx').onclick = function(){ el.remove(); try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){} };
+}
+function certVerifyLocal(id){
+  var c = (ALL('certificates')||[]).filter(function(x){return x.id===id;})[0]; if(!c) return null;
+  var isT = c.recipientType==='teacher', rec = isT ? D.tMap[c.recipientId] : D.sMap[c.recipientId];
+  return {valid:true, name: rec?rec.name:'', title: c.kind||'', date: c.date, no: certNo(c.certNo), org: (S.settings||{}).institution||''};
+}
+function certVerifyRun(){
+  var m = /[#&]v=([^&]+)/.exec(location.hash||''); if(!m) return;
+  var id = decodeURIComponent(m[1]);
+  if(!/^[A-Za-z0-9_-]{4,64}$/.test(id)) return;
+  var loc = null; try{ if(S.mode!=='local' && S.role && S.role!=='pending') loc = certVerifyLocal(id); }catch(e){}
+  if(loc){ certVerifyShow(loc); return; }
+  try{
+    var cl = (typeof SB!=='undefined' && SB.client) || (window.supabase && window.supabase.createClient(SB_URL, SB_KEY));
+    if(!cl){ certVerifyShow(null); return; }
+    cl.rpc('verify_certificate', {p_id:id}).then(function(r){ certVerifyShow(r && !r.error ? r.data : null); }, function(){ certVerifyShow(null); });
+  }catch(e){ certVerifyShow(null); }
+}
+setTimeout(certVerifyRun, 1500);
+window.addEventListener('hashchange', certVerifyRun);
+/* ============================================================
+   27_dev_forms.js — تحكّم المبرمج بالحقول الإجبارية/الاختيارية في كل نوافذ التسجيل والإضافة
+   • كل النوافذ (طالب، حصة/تسميع، تسجيل، معلم، مركز، شهادة، إجازة، اختبار...) تمر عبر M.push({fields}) فيُطبَّق التحكم عليها كلها من نقطة واحدة.
+   • الإعداد يُحفظ في settings.dev.req = { توقيع_النافذة: { الحقل: 1|0 } } فيصل لكل الحسابات (والخادم يمنع غير المبرمج من تغييره: SQL 32).
+   • توقيع النافذة = بصمة أسماء حقولها، فتسري القاعدة على نافذة «إضافة» و«تعديل» معاً.
+   • حقول يفرض الكود نفسه وجودها (مثل اسم الطالب) تظهر بقفل 🔒 ولا يمكن جعلها اختيارية دون كسر الحفظ؛ لكن يمكن دائماً جعل أي حقل اختياري «إجبارياً».
+   • يرى المبرمج في كل نافذة زر «⚙ الحقول الإجبارية» لتبديلها فوراً، وتبويباً مركزياً في لوحة المبرمج (النماذج).
+   ============================================================ */
+var FRM_SEED = [{"t":"طالب جديد / تعديل بيانات الطالب","g":"الطلاب","s":["name","halaqaId","self_no","no","status","gender","birth","nationalId","city","track","admDate","guardian","guardianPhone","phone","address","notes"],"f":[["name","اسم الطالب الكامل","text",1,1],["halaqaId","الحلقة","select",0,1],["status","حالة القبول","select",0,0],["gender","الجنس","select",0,0],["birth","تاريخ الميلاد","date",0,0],["nationalId","الرقم الوطني","text",0,0],["city","المدينة / المحافظة","text",0,0],["track","نوع الدراسة","select",0,0],["admDate","تاريخ التقديم","date",0,0],["guardian","اسم ولي الأمر","text",0,0],["guardianPhone","هاتف ولي الأمر","tel",0,0],["phone","هاتف الطالب","tel",0,0],["address","العنوان","text",0,0],["notes","ملاحظات","textarea",0,0]]},{"t":"تسجيل جديد / تعديل التسجيل","g":"التسجيل والمراكز والحلقات","s":["studentId","year","status","centerId","teacherId","halaqaId","level","stage","section","shift","date","notes"],"f":[["studentId","الطالب","select",1,1],["year","السنة الدراسية","select",0,0],["status","حالة التسجيل","select",0,0],["centerId","المركز","select",0,0],["teacherId","المعلم","select",0,0],["halaqaId","الحلقة","select",0,1],["level","المستوى","select",0,0],["stage","المرحلة","select",0,0],["section","القسم","select",0,0],["shift","ذكور / إناث","select",0,0],["date","تاريخ التسجيل","date",0,0],["notes","ملاحظات","textarea",0,0]]},{"t":"منطقة جديدة / تعديل المنطقة","g":"التسجيل والمراكز والحلقات","s":["name","code","deptId","rmId","notes"],"f":[["name","اسم المنطقة","text",1,1],["code","رمز مختصر (اختياري)","text",0,0],["deptId","الإدارة","select",0,1],["rmId","مدير المنطقة (اختياري)","select",0,0],["notes","ملاحظات","textarea",0,0]]},{"t":"مركز جديد / تعديل المركز","g":"التسجيل والمراكز والحلقات","s":["name","regionId","supervisorId","area","notes"],"f":[["name","اسم المركز","text",1,1],["regionId","المنطقة","select",0,1],["supervisorId","مشرف المركز","select",0,0],["area","الحي / العنوان","text",0,0],["notes","ملاحظات","textarea",0,0]]},{"t":"حلقة جديدة / تعديل الحلقة","g":"التسجيل والمراكز والحلقات","s":["name","centerId","teacherId","level","capacity","notes"],"f":[["name","اسم الحلقة","text",1,1],["centerId","المركز","select",1,1],["teacherId","المعلم المسؤول","select",1,1],["level","المستوى","select",1,1],["capacity","سعة الحلقة (اختياري)","number",0,0],["notes","ملاحظات","textarea",0,0]]},{"t":"مدير جديد / تعديل المدير","g":"التسجيل والمراكز والحلقات","s":["name","self_no","phone","level","deptId","regionId","centerId","halaqaId","status","notes"],"f":[["name","الاسم","text",1,1],["phone","الهاتف","tel",0,0],["level","المستوى","select",0,0],["deptId","الإدارة (لمدير الإدارة)","select",0,1],["regionId","المنطقة (لمدير المنطقة)","select",0,1],["centerId","المركز (لمدير المركز)","select",0,1],["halaqaId","تدريس حلقة (يعمل كمعلم)","select",0,0],["status","الحالة","select",0,0],["notes","ملاحظات","textarea",0,0]]},{"t":"معلم جديد / تعديل المعلم","g":"المعلمون والكتب والدروس","s":["name","self_no","phone","centerId","specialty","status","notes"],"f":[["name","اسم المعلم","text",1,1],["phone","الهاتف","tel",0,0],["centerId","المركز","select",0,0],["specialty","الحلقة / التخصص","text",0,0],["status","الحالة","select",0,0],["notes","ملاحظات","textarea",0,0]]},{"t":"كتاب جديد / تعديل الكتاب","g":"المعلمون والكتب والدروس","s":["name","centerId","author","pagesCount","description"],"f":[["name","اسم الكتاب","text",1,1],["centerId","المركز","select",1,1],["author","المؤلف","text",0,0],["pagesCount","عدد الصفحات","number",0,0],["description","وصف","textarea",0,0]]},{"t":"درس جديد / تعديل الدرس","g":"المعلمون والكتب والدروس","s":["order","title","pageFrom","pageTo","objectives"],"f":[["order","رقم الدرس","number",1,0],["title","عنوان الدرس","text",1,1],["pageFrom","من صفحة","number",0,0],["pageTo","إلى صفحة","number",0,0],["objectives","الأهداف","textarea",0,0]]},{"t":"طلب تعديل حصة","g":"الحصص والدعم","s":["reason"],"f":[["reason","سبب طلب التعديل","textarea",1,0]]},{"t":"طلب فتح حصة","g":"الحصص والدعم","s":["reason"],"f":[["reason","سبب طلب فتح الحصة","textarea",1,0]]},{"t":"رفض طلب التعديل","g":"الحصص والدعم","s":["note"],"f":[["note","سبب الرفض (اختياري)","textarea",0,0]]},{"t":"تذكرة دعم جديدة","g":"الحصص والدعم","s":["subject","details"],"f":[["subject","الموضوع","text",1,0],["details","التفاصيل","textarea",1,0]]},{"t":"تسميع الحصة (طالب)","g":"الحصص والدعم","s":["isPart","fromPage","toPage","pagePart","part"],"f":[["fromPage","من صفحة","number",1,0],["toPage","إلى صفحة","number",0,0],["pagePart","رقم الصفحة","number",1,0],["part","المقدار","select",0,0]]},{"t":"إضافة نقاط","g":"النقاط والاختبارات","s":["studentId","points","d","reason"],"f":[["studentId","الطالب","select",1,1],["points","النقاط (سالبة للخصم)","number",1,0],["d","التاريخ","date",1,0],["reason","السبب","text",1,0]]},{"t":"درجة اختبار أو مذاكرة","g":"النقاط والاختبارات","s":["studentId","title","mark","max","d"],"f":[["studentId","الطالب","select",1,1],["title","عنوان الاختبار","text",1,0],["mark","العلامة","number",1,0],["max","من","number",1,0],["d","التاريخ","date",1,0]]},{"t":"تسميع الرشيدي","g":"الرشيدي والقرآن","s":["studentId","isPart","page","to","pagePart","part","g","d","note"],"f":[["studentId","الطالب","select",1,1],["page","من صفحة (1–","number",1,0],["to","إلى صفحة","number",0,0],["pagePart","رقم الصفحة","number",1,0],["part","المقدار","select",0,0],["g","النتيجة","select",0,0],["d","التاريخ","date",1,0],["note","ملاحظة المعلم","text",0,0]]},{"t":"اختبار الرشيدي (تجريبي/نهائي)","g":"الرشيدي والقرآن","s":["score","max","date","note"],"f":[["score","العلامة","number",1,0],["max","من","number",1,0],["date","التاريخ","date",1,0],["note","ملاحظات (اختياري)","textarea",0,0]]},{"t":"تسميع القرآن","g":"الرشيدي والقرآن","s":["studentId","isPart","from","to","pagePart","part","t","g","d","note"],"f":[["studentId","الطالب","select",1,1],["from","من صفحة","number",1,0],["to","إلى صفحة","number",0,0],["pagePart","رقم الصفحة","number",1,0],["part","المقدار","select",0,0],["t","نوع الأداء","select",0,0],["g","التقدير","select",0,0],["d","التاريخ","date",1,0],["note","ملاحظات","text",0,0]]},{"t":"إضافة مذاكرة","g":"الشهادات والمذاكرات","s":["name"],"f":[["name","اسم المادة / المذاكرة","text",1,0]]},{"t":"شهادة جديدة","g":"الشهادات والمذاكرات","s":["recipient","kind","juz","date","signer","note"],"f":[["recipient","المستلم","select",1,1],["kind","نوع الشهادة","select",0,0],["juz","الجزء (اختياري)","number",0,0],["date","التاريخ","date",1,0],["signer","اسم الموقِّع (اختياري)","text",0,0],["note","عبارة إضافية","text",0,0]]},{"t":"تسجيل إجازة","g":"الإجازات والاختبارات","s":["enrollmentId","from","to","reason"],"f":[["enrollmentId","الطالب","select",1,1],["from","من تاريخ","date",1,1],["to","إلى تاريخ (اختياري)","date",0,0],["reason","السبب","text",0,0]]},{"t":"اختبار قرآني جديد","g":"الإجازات والاختبارات","s":["studentId","type","subject","score","max","date","note"],"f":[["studentId","الطالب","select",1,1],["type","نوع الاختبار","select",0,0],["subject","الموضوع (سورة/جزء/باب)","text",0,0],["score","العلامة","number",1,0],["max","من","number",1,0],["date","التاريخ","date",1,0],["note","ملاحظات","textarea",0,0]]},{"t":"إدارة جديدة / تعديل الإدارة","g":"الإدارات","s":["name","notes"],"f":[["name","اسم الإدارة","text",1,1],["notes","ملاحظات","textarea",0,0]]},{"t":"زيارة إشرافية جديدة","g":"الزيارات والاختبارات","s":["teacherId","date","time","lesson","rating","noteShared","notePriv"],"f":[["teacherId","المعلم","select",1,1],["date","تاريخ الزيارة","date",1,0],["time","وقت الزيارة","text",0,0],["lesson","الدرس","text",0,0],["rating","تقييم الأداء","select",1,0],["noteShared","ملاحظات يراها المعلم","textarea",0,0],["notePriv","ملاحظات خاصة — لا يراها المعلم (تُحفظ في ملفه للمشرفين)","textarea",0,0]]},{"t":"اختبار طالب","g":"الزيارات والاختبارات","s":["studentId","subjKey","score","date","note"],"f":[["studentId","الطالب","select",1,1],["subjKey","الجزء المختبَر أو الرشيدي","select",1,1],["score","العلامة (من 100)","number",1,0],["date","التاريخ","date",1,0],["note","ملاحظات","textarea",0,0]]},{"t":"اختبار ترشيحي","g":"الزيارات والاختبارات","s":["info","date","score","note"],"f":[["info","معلومات الاختبار (المختبَر/اللجنة…)","text",1,0],["date","تاريخ الاختبار","date",1,0],["score","علامة الاختبار (من 100)","number",1,0],["note","ملاحظات (تصل للمعلم)","textarea",0,0]]},{"t":"طلب إجازة (عذر)","g":"الإجازات والأعذار","s":["from","to","reason"],"f":[["from","من تاريخ","date",1,0],["to","إلى تاريخ","date",1,0],["reason","سبب الإجازة","textarea",1,0]]},{"t":"طلب إجازة (عذر) — ولي الأمر","g":"الإجازات والأعذار","s":["from","to","reason"],"f":[["from","من تاريخ","date",1,0],["to","إلى تاريخ","date",1,0],["reason","سبب الإجازة","textarea",1,0]]},{"t":"تسجيل عذر لطالب / لمعلم","g":"الإجازات والأعذار","s":["from","to","reason"],"f":[["from","من تاريخ","date",1,0],["to","إلى تاريخ","date",1,0],["reason","سبب العذر","textarea",1,0]]}];
+var FRM = {cat:{}};
+function frmSig(fields){
+  var ks = fields.map(function(f){return f.k;}).sort().join(','), h = 5381;
+  for(var i=0;i<ks.length;i++) h = ((h<<5)+h+ks.charCodeAt(i))|0;
+  return 'f'+(h>>>0).toString(36);
+}
+(function(){
+  FRM_SEED.forEach(function(o){
+    var sig = frmSig((o.s||[]).map(function(k){return {k:k};}));
+    FRM.cat[sig] = {t:o.t, g:o.g, seed:1, f:o.f.map(function(a){return {k:a[0],l:a[1],t:a[2],r:a[3],h:a[4]};})};
+  });
+  try{ var c = JSON.parse(localStorage.getItem('devFormCat')||'{}')||{};
+    Object.keys(c).forEach(function(s){ if(!FRM.cat[s]) FRM.cat[s] = c[s]; else c[s].f.forEach(function(x){ var y = FRM.cat[s].f.filter(function(z){return z.k===x.k;})[0]; if(y && x.h) y.h = 1; }); });
+  }catch(e){}
+})();
+function frmReq(){ return DV().req || {}; }
+/* هل يفرض كود الحفظ وجود الحقل؟ (فحص نص الدالة submit عن !x.الحقل) */
+function frmHard(def, k){
+  if(!/^\w+$/.test(k)) return false;
+  try{
+    var src = String(def.submit||''), am = /function\s*\(\s*(\w+)/.exec(src), a = am ? am[1] : '';
+    return !!a && new RegExp('!\\s*'+a+'\\.'+k+'\\b').test(src);
+  }catch(e){ return false; }
+}
+function frmTitle(def){ try{ return String(typeof def.title==='function' ? def.title() : def.title||'').split(' — ')[0]; }catch(e){ return ''; } }
+function frmLearn(def){
+  if(!isDev()) return;
+  var sig = def._sig, ent = FRM.cat[sig], dirty = false;
+  if(!ent){ ent = FRM.cat[sig] = {t:frmTitle(def), g:'نوافذ أخرى', f:[]}; dirty = true; }
+  def._orig.forEach(function(f){
+    if(f.ro || f.t==='chk') return;
+    var x = ent.f.filter(function(z){return z.k===f.k;})[0], h = (f.req && frmHard(def,f.k)) ? 1 : 0;
+    if(!x){ ent.f.push({k:f.k,l:f.l,t:f.t||'text',r:f.req?1:0,h:h}); dirty = true; }
+    else if(h && !x.h){ x.h = 1; dirty = true; }
+  });
+  if(dirty){ try{ var s = {}; Object.keys(FRM.cat).forEach(function(k){ if(!FRM.cat[k].seed || FRM.cat[k].f.some(function(z){return z.h;})) s[k] = FRM.cat[k]; }); localStorage.setItem('devFormCat', JSON.stringify(s)); }catch(e){} }
+}
+function frmPrepare(def){
+  if(def._sig) return;
+  def._orig = def.fields.map(function(f){ return Object.assign({}, f); });
+  def._sig = frmSig(def.fields);
+  frmLearn(def);
+  var ov = frmReq()[def._sig];
+  if(!ov) return;
+  def.fields = def.fields.map(function(f){
+    if(f.ro || f.t==='chk' || !(f.k in ov)) return f;
+    var v = ov[f.k] ? 1 : 0;
+    if(!v && f.req && frmHard(def, f.k)) return f;            // يفرضه الكود: لا يُجعل اختيارياً
+    return Object.assign({}, f, {req:v});
+  });
+}
+var _push_p27 = M.push;
+M.push = function(def){
+  try{ if(def && typeof def==='object' && def.fields && def.fields.length) frmPrepare(def); }catch(e){}
+  return _push_p27.apply(M, arguments);
+};
+
+/* ---------- زر المبرمج داخل كل نافذة ---------- */
+var _formBody_p27 = formBody;
+formBody = function(def){
+  var h = _formBody_p27.apply(this, arguments);
+  try{
+    if(isDev() && def._sig && h.indexOf('data-act="close">إلغاء</button>')>0)
+      h = h.replace('<button type="button" class="btn" data-act="close">إلغاء</button>', '<button type="button" class="btn" data-act="close">إلغاء</button><button type="button" class="btn sm" data-act="devReqOpen" title="للمبرمج: تحديد الحقول الإجبارية في هذه النافذة">⚙ الحقول الإجبارية</button>');
+  }catch(e){}
+  return h;
+};
+function frmRows(def, cur){
+  var ov = frmReq()[def._sig] || {};
+  return def._orig.filter(function(f){ return !f.ro && f.t!=='chk'; }).map(function(f){
+    var hard = f.req && frmHard(def, f.k), on = (f.k in ov) ? !!ov[f.k] : !!f.req;
+    return '<label style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)">'+
+      '<input type="checkbox" data-rq="'+esc(f.k)+'" data-def="'+(f.req?1:0)+'"'+((hard||on)?' checked':'')+(hard?' disabled':'')+'> '+
+      '<span style="flex:1">'+esc(f.l)+'</span>'+(hard?'<span class="note" title="يفرضه كود الحفظ">🔒 إجباري دائماً</span>':'')+'</label>';
+  }).join('');
+}
+ACT.devReqOpen = function(){
+  if(!isDev()) return;
+  var top = S.modals[S.modals.length-1]; if(!top || !top._sig) return;
+  var def = top;
+  M.push({
+    title: 'الحقول الإجبارية — ' + (frmTitle(def) || 'النافذة'),
+    body: function(){
+      return '<p class="note">حدّد الحقول الإجبارية (تظهر بنجمة *). يسري على نوافذ الإضافة والتعديل لهذا النموذج وفي كل الحسابات.</p>'+
+        '<div id="devreqrows">'+frmRows(def)+'</div>'+
+        '<div class="mact" style="margin-top:14px"><button type="button" class="btn pri" data-act="devReqSave">حفظ</button>'+
+        '<button type="button" class="btn" data-act="devReqReset">إرجاع الافتراضي</button>'+
+        '<button type="button" class="btn" data-act="close">إغلاق</button></div>';
+    }
+  });
+  S._reqDef = def;
+};
+function frmCollect(root){
+  var o = {};
+  [].forEach.call(root.querySelectorAll('input[data-rq]'), function(c){
+    if(c.disabled) return;
+    var v = c.checked ? 1 : 0; if(v !== num(c.getAttribute('data-def'))) o[c.getAttribute('data-rq')] = v;
+  });
+  return o;
+}
+function frmSave(sig, ov){
+  var req = Object.assign({}, frmReq());
+  if(ov && Object.keys(ov).length) req[sig] = ov; else delete req[sig];
+  var d = Object.assign({}, DV()); if(Object.keys(req).length) d.req = req; else delete d.req;
+  return devSave(d, null).then(function(){ DEV_SIG = null; });
+}
+function frmLive(def, ov){
+  /* تحديث النافذة المفتوحة فوراً (النجمة وخاصية required) */
+  def._orig.forEach(function(f){
+    if(f.ro || f.t==='chk') return;
+    var v = (f.k in ov) ? !!ov[f.k] : !!f.req;
+    if(f.req && frmHard(def, f.k)) v = true;
+    var el = document.getElementById('f_'+f.k); if(!el) return;
+    el.required = v;
+    var lb = el.parentNode && el.parentNode.querySelector('label');
+    if(lb) lb.textContent = lb.textContent.replace(/\s\*$/,'') + (v?' *':'');
+  });
+  def.fields.forEach(function(f){ if(!(f.ro||f.t==='chk')){ var o = def._orig.filter(function(x){return x.k===f.k;})[0]; f.req = (f.k in ov) ? (ov[f.k]?1:0) : (o.req?1:0); } });
+}
+ACT.devReqSave = function(){
+  var def = S._reqDef; if(!def || !isDev()) return;
+  var root = document.getElementById('devreqrows'); if(!root) return;
+  var ov = frmCollect(root);
+  frmSave(def._sig, ov).then(function(){ M.pop(); frmLive(def, ov); toast('حُفظت الحقول الإجبارية — تصل لكل الحسابات'); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
+};
+ACT.devReqReset = function(){
+  var def = S._reqDef; if(!def || !isDev()) return;
+  frmSave(def._sig, {}).then(function(){ M.pop(); frmLive(def, {}); toast('أُرجع الافتراضي لهذه النافذة'); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
+};
+
+/* ---------- تبويب «النماذج» في لوحة المبرمج ---------- */
+function devFormsCard(){
+  var req = frmReq(), groups = {}, order = [];
+  Object.keys(FRM.cat).forEach(function(sig){
+    var e = FRM.cat[sig], g = e.g || 'نوافذ أخرى';
+    if(!groups[g]){ groups[g] = []; order.push(g); }
+    groups[g].push(sig);
+  });
+  var h = '<form class="card" id="devforms" novalidate><h2>الحقول الإجبارية في نوافذ التسجيل</h2>'+
+    '<p class="note">ضع علامة على الحقل ليصير <b>إجبارياً</b> (نجمة *) وأزلها ليصير اختيارياً. يسري فوراً على نوافذ الإضافة والتعديل لكل الحسابات. '+
+    '🔒 = يفرضه كود الحفظ نفسه فلا يمكن جعله اختيارياً. النوافذ التي لا تظهر هنا تظهر تلقائياً بعد أن تفتحها أنت مرة واحدة (وفي كل نافذة زر «⚙ الحقول الإجبارية»). المعدَّل مؤشَّر بنقطة ●.</p>';
+  order.forEach(function(g){
+    h += '<h3 style="margin:14px 0 6px">'+esc(g)+'</h3>';
+    groups[g].forEach(function(sig){
+      var e = FRM.cat[sig], ov = req[sig] || {}, ch = Object.keys(ov).length;
+      h += '<details style="margin:4px 0;border:1px solid var(--line);border-radius:10px;padding:6px 10px"'+(ch?' open':'')+'><summary style="cursor:pointer;font-weight:600">'+esc(e.t)+(ch?' <span style="color:var(--amber)">●</span>':'')+'</summary><div style="margin-top:6px">'+
+        e.f.map(function(f){
+          var on = (f.k in ov) ? !!ov[f.k] : !!f.r, hard = f.r && f.h;
+          return '<label style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)">'+
+            '<input type="checkbox" name="rq|'+esc(sig)+'|'+esc(f.k)+'" data-def="'+(f.r?1:0)+'"'+((hard||on)?' checked':'')+(hard?' disabled':'')+'> <span style="flex:1">'+esc(f.l)+'</span>'+
+            (hard?'<span class="note">🔒</span>':'')+'</label>';
+        }).join('')+'</div></details>';
+    });
+  });
+  return h+'<div class="mact" style="margin-top:14px"><button type="submit" class="btn pri">حفظ كل التغييرات</button><button type="button" class="btn" data-act="devFormsReset">إرجاع كل النوافذ للافتراضي</button></div></form>';
+}
+ACT.devFormsReset = function(){
+  if(!confirm('إرجاع الحقول الإجبارية في كل النوافذ إلى الافتراضي؟')) return;
+  var d = Object.assign({}, DV()); delete d.req;
+  devSave(d, null).then(function(){ DEV_SIG = null; toast('أُرجعت كل النوافذ للافتراضي'); render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
+};
+document.addEventListener('submit', function(ev){
+  if(!ev.target || ev.target.id!=='devforms') return;
+  ev.preventDefault();
+  if(!isDev() || !canWrite()) return;
+  var req = {};
+  [].forEach.call(ev.target.querySelectorAll('input[type=checkbox][name^="rq|"]'), function(c){
+    if(c.disabled) return;
+    var p = c.name.split('|'), v = c.checked ? 1 : 0;
+    if(v !== num(c.getAttribute('data-def'))){ (req[p[1]] = req[p[1]] || {})[p[2]] = v; }
+  });
+  var d = Object.assign({}, DV()); if(Object.keys(req).length) d.req = req; else delete d.req;
+  devSave(d, null).then(function(){ DEV_SIG = null; toast('حُفظت الحقول الإجبارية — تصل لكل الحسابات'); render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
+});
+
+/* ============================================================
+   الشهادة والباركود (dev.certQr) — تشغيل/إيقاف، الحجم، اللون، الموضع، الشعار، العبارة، شكل الوحدات
+   ============================================================ */
+function devCertQrCard(){
+  var g = certQrCfg(), raw = DV().certQr || {};
+  var sel = function(name, label, opts, cur){
+    return '<div class="fld"><label>'+label+'</label><select name="'+name+'">'+opts.map(function(o){ return '<option value="'+o[0]+'"'+(String(cur)===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select></div>';
+  };
+  var prev = QR.svg('https://example.org/#v=sample1234ab', {px:124, color:g.color, logo:g.logo?certQrLogo():'', shape:g.shape});
+  return '<form class="card" id="devcertqr" novalidate><h2>الشهادة والباركود</h2>'+
+    '<p class="note">باركود التحقق يظهر في ركن كل شهادة داخل هامشها الجانبي (لا يمسّ النص ولا الشعارات). تصحيح الأخطاء عالٍ (H) فيبقى مقروءاً مع الشعار في المنتصف. اللون الفاتح جداً يُستبدل تلقائياً باللون الافتراضي حفاظاً على المسح.</p>'+
+    '<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start"><div style="padding:8px;border:1px solid #D9C48F;border-radius:12px;background:#fff;line-height:0">'+prev+'</div><div class="cfg" style="flex:1;min-width:230px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px">'+
+    sel('on','إظهار الباركود',[['1','مفعّل'],['0','معطّل']], g.on?'1':'0')+
+    sel('logo','الشعار في منتصف الباركود',[['1','شعار هدائي (أو شعار الهوية)'],['0','بدون شعار']], g.logo?'1':'0')+
+    sel('pos','الموضع',[['bl','أسفل اليسار'],['br','أسفل اليمين']], g.pos)+
+    sel('shape','شكل الوحدات',[['round','مستدير (أنيق)'],['square','مربع (كلاسيكي)']], g.shape)+
+    sel('caption','عبارة «امسح للتحقق»',[['1','تظهر'],['0','تُخفى']], g.caption?'1':'0')+
+    devNumField('size','الحجم (بكسل، 70–130)', raw.size, 'الافتراضي 92',70,130)+
+    '<div class="fld"><label>لون الوحدات</label><input type="color" name="color" value="'+esc(g.color)+'"></div></div></div>'+
+    '<div class="mact" style="margin-top:14px"><button type="submit" class="btn pri">حفظ</button><button type="button" class="btn" data-act="devCertQrReset">إرجاع الافتراضي</button></div></form>';
+}
+document.addEventListener('submit', function(ev){
+  if(!ev.target || ev.target.id!=='devcertqr') return;
+  ev.preventDefault();
+  if(!isDev() || !canWrite()) return;
+  var o = {}; new FormData(ev.target).forEach(function(v,k){ o[k] = String(v==null?'':v); });
+  var q = {};
+  if(o.on==='0') q.on = false;
+  if(o.logo==='0') q.logo = false;
+  if(o.caption==='0') q.caption = false;
+  if(o.pos==='br') q.pos = 'br';
+  if(o.shape==='square') q.shape = 'square';
+  var sz = parseFloat(o.size); if(isFinite(sz) && sz>=70 && sz<=130 && Math.round(sz)!==92) q.size = Math.round(sz);
+  var col = String(o.color||'').toUpperCase(); if(/^#[0-9A-F]{6}$/.test(col) && col!=='#0B5F5A') q.color = QR.safeDark(col);
+  var d = Object.assign({}, DV()); if(Object.keys(q).length) d.certQr = q; else delete d.certQr;
+  devSave(d, null).then(function(){ DEV_SIG = null; toast('حُفظت إعدادات الباركود'); render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
+});
+ACT.devCertQrReset = function(){
+  var d = Object.assign({}, DV()); delete d.certQr;
+  devSave(d, null).then(function(){ DEV_SIG = null; toast('أُرجع الباركود للوضع الافتراضي'); render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
+};
+
+/* ============================================================
+   صلاحيات الأدوار: إخفاء أقسام القائمة لكل دور على حدة (dev.navRole) — فوق إخفاء الأقسام عن الجميع
+   ============================================================ */
+var DEV_NAV_ROLES = [['teacher','المعلم'],['cs','مشرف المركز'],['rm','مدير المنطقة'],['am','المدير'],['gm','المدير العام'],['student','الطالب'],['parent','ولي الأمر']];
+function devRolesCard(){
+  var nr = DV().navRole || {};
+  var h = '<form class="card" id="devroles" novalidate><h2>أقسام القائمة لكل دور</h2>'+
+    '<p class="note">علامة = القسم ظاهر لهذا الدور. ألغِ العلامة لإخفائه عن هذا الدور فقط (حساب المبرمج يرى كل شيء دائماً، ولوحة التحكم لا تُخفى). الإخفاء هنا لتبسيط الواجهة؛ الحماية الفعلية للبيانات تبقى في قواعد الخادم (RLS).</p>'+
+    '<div style="overflow-x:auto"><table class="tbl" style="min-width:560px"><thead><tr><th>القسم</th>'+DEV_NAV_ROLES.map(function(r){return '<th>'+r[1]+'</th>';}).join('')+'</tr></thead><tbody>';
+  NAV_ALL.filter(function(n){return n[0]!=='dash' && n[0]!=='dev';}).forEach(function(n){
+    h += '<tr><td>'+esc(n[1])+'</td>'+DEV_NAV_ROLES.map(function(r){
+      var hid = (nr[r[0]]||[]).indexOf(n[0])>=0;
+      return '<td style="text-align:center"><input type="checkbox" name="nr|'+r[0]+'|'+esc(n[0])+'"'+(hid?'':' checked')+'></td>';
+    }).join('')+'</tr>';
+  });
+  return h+'</tbody></table></div><div class="mact" style="margin-top:14px"><button type="submit" class="btn pri">حفظ</button></div></form>';
+}
+document.addEventListener('submit', function(ev){
+  if(!ev.target || ev.target.id!=='devroles') return;
+  ev.preventDefault();
+  if(!isDev() || !canWrite()) return;
+  var nr = {};
+  [].forEach.call(ev.target.querySelectorAll('input[type=checkbox][name^="nr|"]'), function(c){
+    if(c.checked) return; var p = c.name.split('|'); (nr[p[1]] = nr[p[1]] || []).push(p[2]);
+  });
+  var d = Object.assign({}, DV()); if(Object.keys(nr).length) d.navRole = nr; else delete d.navRole;
+  devSave(d, null).then(function(){ DEV_SIG = null; toast('حُفظت أقسام الأدوار'); render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
+});
+
+/* ============================================================
+   السجل (من غيّر ماذا ومتى) + تصدير/استعادة إعدادات المبرمج
+   ============================================================ */
+var _put_p27 = Data.put;
+Data.put = function(col, id, data){
+  try{
+    if(col==='settings' && id==='main' && isDev() && data && data.dev){
+      var old = DV(), nw = data.dev, keys = [];
+      Object.keys(Object.assign({}, old, nw)).forEach(function(k){ if(k!=='log' && JSON.stringify(old[k])!==JSON.stringify(nw[k])) keys.push(k); });
+      if(keys.length){
+        var who = (S.profile && S.profile.name) || (S.user && S.user.email) || 'المبرمج';
+        var log = (old.log || []).concat([{t:Date.now(), by:String(who).slice(0,40), k:keys}]).slice(-60);
+        data = Object.assign({}, data, {dev:Object.assign({}, nw, {log:log})});
+      } else if(old.log && !nw.log){ data = Object.assign({}, data, {dev:Object.assign({}, nw, {log:old.log})}); }
+    }
+  }catch(e){}
+  return _put_p27.call(Data, col, id, data);
+};
+var DEV_KEY_AR = {brand:'الهوية والألوان', rules:'القواعد والتوقيتات', layout:'حجم ومكان الأزرار', custom:'أزرار ووظائف', labels:'النصوص', hiddenNav:'إخفاء الأقسام', req:'الحقول الإجبارية', certQr:'باركود الشهادة', navRole:'أقسام الأدوار'};
+function devToolsCard(){
+  var log = (DV().log || []).slice().reverse();
+  var h = '<div class="card"><h2>سجل تعديلات المبرمج</h2>'+
+    (log.length ? '<div style="max-height:320px;overflow:auto"><table class="tbl"><thead><tr><th>الوقت</th><th>بواسطة</th><th>ما تغيّر</th></tr></thead><tbody>'+
+      log.map(function(e){ var d = new Date(e.t); return '<tr><td dir="ltr">'+esc(d.toLocaleString('en-GB'))+'</td><td>'+esc(e.by||'')+'</td><td>'+esc((e.k||[]).map(function(k){return DEV_KEY_AR[k]||k;}).join('، '))+'</td></tr>'; }).join('')+'</tbody></table></div>'
+      : '<p class="note">لا تعديلات مسجّلة بعد.</p>')+'</div>';
+  h += '<div class="card"><h2>نسخة احتياطية لإعدادات المبرمج</h2><p class="note">تصدير كل ما ضبطته هنا (الهوية، القواعد، الحقول الإجبارية، الباركود، الأزرار، الأقسام...) إلى ملف JSON، واستعادته لاحقاً أو على نظام آخر.</p>'+
+    '<div class="btns" style="margin-top:10px"><button type="button" class="btn pri" data-act="devExport">تصدير الإعدادات</button>'+
+    '<label class="btn" style="cursor:pointer">استيراد من ملف<input type="file" id="devimportfile" accept="application/json,.json" style="display:none"></label></div></div>';
+  return h;
+}
+ACT.devExport = function(){
+  var d = Object.assign({}, DV()); delete d.log;
+  var blob = new Blob([JSON.stringify({app:'hudayy-dev', v:1, dev:d, institution:(S.settings||{}).institution||''}, null, 1)], {type:'application/json'});
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'dev-settings-'+today()+'.json';
+  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+};
+document.addEventListener('change', function(ev){
+  if(!ev.target || ev.target.id!=='devimportfile') return;
+  var f = ev.target.files && ev.target.files[0]; if(!f || !isDev()) return;
+  var fr = new FileReader();
+  fr.onload = function(){
+    try{
+      var j = JSON.parse(fr.result);
+      if(!j || j.app!=='hudayy-dev' || !j.dev || typeof j.dev!=='object' || Array.isArray(j.dev)) throw new Error('ملف غير صالح');
+      if(!confirm('استبدال كل إعدادات المبرمج الحالية بمحتوى الملف؟')) return;
+      var d = Object.assign({}, j.dev); delete d.log; d.log = (DV().log || []);
+      devSave(d, null).then(function(){ DEV_SIG = null; toast('استُعيدت إعدادات المبرمج'); render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
+    }catch(e){ toast('تعذّرت القراءة: '+(e.message||e)); }
+  };
+  fr.readAsText(f);
+});
+/* ============================================================
+   28_dev_fonts.js — تحكّم المبرمج بكل الخطوط (التطبيق + الشهادات) دون كود
+   • قائمة خطوط عربية كاملة من Google Fonts يحمّلها التطبيق تلقائياً عند الحاجة (رابط لكل خط على حدة).
+   • أو اكتب اسم أي خط من Google Fonts، أو ارفع ملف خط (woff2/ttf/otf) فيُخزَّن مع الإعدادات.
+   • الإعداد: settings.dev.fonts = {app, head, quran, appSize, cert:{org,title,name,body,foot}, custom:[{name,data}]}
+   • يسري على الشاشة والطباعة والتحميل (HTML/PDF) لكل الحسابات.
+   ============================================================ */
+/* اسم الخط | الأوزان: v = متغيّر (400–700) · r = وزن واحد · b = 400+700 · w = 400;500;600;700 */
+var FONT_CAT = [
+  ['IBM Plex Sans Arabic','w'],['Cairo','v'],['Cairo Play','v'],['Tajawal','b'],['Almarai','b'],['Noto Sans Arabic','v'],['Noto Kufi Arabic','v'],
+  ['Noto Naskh Arabic','v'],['Noto Nastaliq Urdu','v'],['Reem Kufi','v'],['Reem Kufi Fun','v'],['Reem Kufi Ink','r'],['Amiri','b'],['Amiri Quran','r'],
+  ['Scheherazade New','w'],['Lateef','r'],['Harmattan','w'],['Markazi Text','v'],['El Messiri','v'],['Changa','v'],['Lalezar','r'],['Mada','v'],
+  ['Rakkas','r'],['Katibeh','r'],['Aref Ruqaa','b'],['Aref Ruqaa Ink','b'],['Jomhuria','r'],['Mirza','w'],['Lemonada','v'],['Readex Pro','v'],
+  ['Baloo Bhaijaan 2','v'],['Kufam','v'],['Rubik','v'],['Alexandria','v'],['Vazirmatn','v'],['Playpen Sans Arabic','v'],['Marhey','v'],['Madimi One','r'],
+  ['Gulzar','r'],['Ruwudu','w'],['Qahiri','r'],['Blaka','r'],['Blaka Ink','r'],['Vibes','r'],['Zain','b']
+];
+var FONT_WT = {v:':wght@400;500;600;700', w:':wght@400;500;600;700', b:':wght@400;700', r:''};
+var FONT_BUILTIN = {'IBM Plex Sans Arabic':1,'Reem Kufi':1,'Amiri Quran':1};
+var FONT_ROLES = [
+  ['app','خط التطبيق (النصوص العامة)'],['head','خط العناوين والأرقام الكبيرة'],['quran','خط نص القرآن (صفحة التلاوة)'],
+  ['c_org','الشهادة: اسم المؤسسة'],['c_title','الشهادة: عنوان الشهادة'],['c_name','الشهادة: اسم الطالب'],['c_body','الشهادة: نص الشهادة'],['c_foot','الشهادة: التاريخ والرقم والتوقيع']
+];
+function fontCfg(){ return DV().fonts || {}; }
+function fontRole(f, r){ return r.indexOf('c_')===0 ? ((f.cert||{})[r.slice(2)] || '') : (f[r] || ''); }
+function fontSafe(n){ n = String(n||'').trim(); return /^[A-Za-z0-9 \-؀-ۿ]{1,60}$/.test(n) ? n : ''; }
+function fontIsCustom(n){ return (fontCfg().custom||[]).some(function(c){ return c.name===n; }); }
+function fontUrl(name){
+  var w = ''; FONT_CAT.some(function(x){ if(x[0]===name){ w = FONT_WT[x[1]]; return true; } });
+  return 'https://fonts.googleapis.com/css2?family='+encodeURIComponent(name).replace(/%20/g,'+')+w+'&display=swap';
+}
+var FONT_LOADED = {};
+function fontLoad(name){
+  name = fontSafe(name);
+  if(!name || FONT_BUILTIN[name] || FONT_LOADED[name] || fontIsCustom(name)) return;
+  FONT_LOADED[name] = 1;
+  try{
+    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = fontUrl(name); l.setAttribute('data-devfont', name);
+    document.head.appendChild(l);
+  }catch(e){}
+}
+function fontStack(name, fallback){ return '"'+name.replace(/"/g,'')+'",'+fallback; }
+/* CSS التطبيق والشهادة — يُستعمل أيضاً في صفحات الطباعة والتنزيل */
+function fontCss(){
+  var f = fontCfg(), o = '', S2 = "system-ui,'Segoe UI',Tahoma,sans-serif";
+  (f.custom||[]).forEach(function(c){
+    if(!fontSafe(c.name) || !/^data:(font\/[a-z0-9]+|application\/(font-woff2?|x-font-[a-z]+|octet-stream));base64,[A-Za-z0-9+\/=]+$/.test(String(c.data||''))) return;
+    o += '@font-face{font-family:"'+c.name+'";src:url("'+c.data+'");font-display:swap}';
+  });
+  var a = fontSafe(f.app), h = fontSafe(f.head), q = fontSafe(f.quran);
+  if(a || h){
+    o += ':root{'+(a?'--f-body:'+fontStack(a,S2)+';':'')+(h?'--f-display:'+fontStack(h,S2)+';':'')+'}';
+  }
+  var sz = num(f.appSize); if(sz >= 12 && sz <= 22) o += 'body{font-size:'+Math.round(sz)+'px}';
+  if(q) o += '.til-page,.til-page *{font-family:'+fontStack(q,'serif')+'!important}';
+  var c = f.cert || {}, m = {org:'.cert .c-org', title:'.cert .c-t', name:'.cert .c-n', body:'.cert p,.cert td,.cert th', foot:'.cert .c-f,.cert .c-f span'};
+  Object.keys(m).forEach(function(k){ var n = fontSafe(c[k]); if(n) o += m[k]+'{font-family:'+fontStack(n,"'IBM Plex Sans Arabic',serif")+'!important}'; });
+  return o;
+}
+function fontNames(){
+  var f = fontCfg(), s = {}; ['app','head','quran'].forEach(function(k){ if(f[k]) s[f[k]] = 1; });
+  Object.keys(f.cert||{}).forEach(function(k){ if(f.cert[k]) s[f.cert[k]] = 1; });
+  return Object.keys(s).map(fontSafe).filter(Boolean);
+}
+/* يُضاف لصفحات الشهادة المستقلة (طباعة/تنزيل HTML) */
+function fontHeadHtml(){
+  var out = '';
+  try{
+    fontNames().forEach(function(n){ if(!FONT_BUILTIN[n] && !fontIsCustom(n)) out += '<link rel="stylesheet" href="'+fontUrl(n)+'">'; });
+    var css = fontCss(); if(css) out += '<style>'+css+'</style>';
+  }catch(e){}
+  return out;
+}
+var FONT_SIG = null;
+function fontsSync(){
+  try{
+    var sig = JSON.stringify(fontCfg()); if(sig === FONT_SIG) return; FONT_SIG = sig;
+    var names = fontNames(); names.forEach(fontLoad);
+    var el = document.getElementById('devfontcss'), css = fontCss();
+    if(!css){ if(el) el.remove(); }
+    else { if(!el){ el = document.createElement('style'); el.id = 'devfontcss'; document.head.appendChild(el); } el.textContent = css; }
+    // تحميل مسبق ليظهر الخط في PDF مباشرة
+    if(document.fonts && document.fonts.load) names.forEach(function(n){ try{ document.fonts.load('16px "'+n+'"'); }catch(e){} });
+  }catch(e){}
+}
+var _render_p28 = render;
+render = function(){ fontsSync(); return _render_p28.apply(this, arguments); };
+
+/* ---------- الواجهة ---------- */
+function fontOptions(cur){
+  var cu = (fontCfg().custom||[]);
+  var h = '<option value="">الافتراضي</option>';
+  if(cu.length) h += '<optgroup label="خطوطك المرفوعة">'+cu.map(function(c){ return '<option value="'+esc(c.name)+'"'+(cur===c.name?' selected':'')+'>'+esc(c.name)+'</option>'; }).join('')+'</optgroup>';
+  h += '<optgroup label="خطوط Google">'+FONT_CAT.map(function(x){ return '<option value="'+esc(x[0])+'"'+(cur===x[0]?' selected':'')+'>'+esc(x[0])+'</option>'; }).join('')+'</optgroup>';
+  var known = FONT_CAT.some(function(x){return x[0]===cur;}) || cu.some(function(c){return c.name===cur;});
+  if(cur && !known) h += '<option value="'+esc(cur)+'" selected>'+esc(cur)+'</option>';
+  return h;
+}
+function devFontsCard(){
+  var f = fontCfg(), sample = 'بسم الله الرحمن الرحيم — أحمد محمد 1234';
+  var rows = FONT_ROLES.map(function(r){
+    var cur = fontRole(f, r[0]);
+    return '<div class="fld"><label>'+r[1]+'</label>'+
+      '<select name="ft_'+r[0]+'" data-ftsel="'+r[0]+'">'+fontOptions(cur)+'</select>'+
+      '<input type="text" name="fx_'+r[0]+'" data-ftx="'+r[0]+'" dir="ltr" placeholder="أو اكتب اسم أي خط من Google Fonts" style="margin-top:4px">'+
+      '<div data-ftprev="'+r[0]+'" style="margin-top:6px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px;font-size:20px;'+(cur?'font-family:\''+esc(cur)+'\',serif':'')+'">'+sample+'</div></div>';
+  }).join('');
+  var cu = (f.custom||[]).map(function(c, i){ return '<li>'+esc(c.name)+' <button type="button" class="btn sm danger" data-act="devFontDel" data-i="'+i+'">حذف</button></li>'; }).join('');
+  return '<form class="card" id="devfonts" novalidate><h2>الخطوط</h2>'+
+    '<p class="note">اختر خطاً لكل موضع، وسيحمّله التطبيق تلقائياً من Google Fonts ويظهر لكل الحسابات (الشاشة والطباعة والتنزيل). المعاينة تحت كل حقل. يحتاج الجهاز اتصالاً بالإنترنت لتحميل الخط أول مرة.</p>'+
+    '<div class="cfg" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">'+rows+'</div>'+
+    '<div class="cfg" style="margin-top:12px">'+devNumField('appSize','حجم خط التطبيق (بكسل)', f.appSize, 'الافتراضي 15 — من 12 إلى 22',12,22)+'</div>'+
+    '<h3 style="margin:14px 0 8px">رفع ملف خط</h3>'+
+    '<p class="note">ملف woff2 أو ttf أو otf (حتى 400 كيلوبايت). يظهر باسمه في القوائم أعلاه بعد الرفع.</p>'+
+    '<div class="cfg" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="text" id="devfontname" dir="ltr" placeholder="اسم الخط (مثلاً MyFont)" style="max-width:220px"><input type="file" id="devfontfile" accept=".woff2,.woff,.ttf,.otf"></div>'+
+    (cu ? '<ul style="margin:8px 0">'+cu+'</ul>' : '')+
+    '<div class="mact" style="margin-top:14px"><button type="submit" class="btn pri">حفظ الخطوط</button><button type="button" class="btn" data-act="devFontReset">إرجاع الخطوط الافتراضية</button></div></form>';
+}
+document.addEventListener('change', function(ev){
+  var t = ev.target; if(!t || !t.getAttribute) return;
+  var r = t.getAttribute('data-ftsel'); if(!r) return;
+  var x = document.querySelector('[data-ftx="'+r+'"]'); if(x) x.value = '';
+  fontPreview(r, t.value);
+});
+document.addEventListener('input', function(ev){
+  var t = ev.target; if(!t || !t.getAttribute) return;
+  var r = t.getAttribute('data-ftx'); if(r) fontPreview(r, t.value);
+});
+function fontPreview(r, name){
+  name = fontSafe(name);
+  var p = document.querySelector('[data-ftprev="'+r+'"]'); if(!p) return;
+  if(name){ fontLoad(name); p.style.fontFamily = '"'+name+'",serif'; } else p.style.fontFamily = '';
+}
+ACT.devFontDel = function(d){
+  var f = Object.assign({}, fontCfg()), cu = (f.custom||[]).slice(); cu.splice(num(d.i),1);
+  if(cu.length) f.custom = cu; else delete f.custom;
+  devSave(Object.assign({}, DV(), {fonts:f})).then(function(){ FONT_SIG = null; DEV_SIG = null; toast('حُذف الخط'); render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
+};
+ACT.devFontReset = function(){
+  if(!confirm('إرجاع كل الخطوط إلى الافتراضي؟')) return;
+  var d = Object.assign({}, DV()); delete d.fonts;
+  devSave(d).then(function(){ FONT_SIG = null; DEV_SIG = null; toast('أُرجعت الخطوط الافتراضية'); render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
+};
+document.addEventListener('change', function(ev){
+  if(!ev.target || ev.target.id !== 'devfontfile') return;
+  var file = ev.target.files && ev.target.files[0]; if(!file) return;
+  var nm = fontSafe((document.getElementById('devfontname')||{}).value) || fontSafe(file.name.replace(/\.[^.]+$/,''));
+  if(!nm){ toast('اكتب اسماً للخط بالأحرف الإنجليزية'); return; }
+  if(file.size > 400*1024){ toast('الملف كبير (الحد 400 كيلوبايت)'); return; }
+  var fr = new FileReader();
+  fr.onload = function(){
+    var ext = (file.name.split('.').pop()||'').toLowerCase(), mime = {woff2:'font/woff2',woff:'font/woff',ttf:'font/ttf',otf:'font/otf'}[ext] || 'font/ttf';
+    var data = String(fr.result).replace(/^data:[^;]*;base64,/, 'data:'+mime+';base64,');
+    var f = Object.assign({}, fontCfg()), cu = (f.custom||[]).filter(function(c){ return c.name !== nm; }); cu.push({name:nm, data:data}); f.custom = cu;
+    var total = JSON.stringify(cu).length; if(total > 900*1024){ toast('مجموع الخطوط المرفوعة كبير'); return; }
+    devSave(Object.assign({}, DV(), {fonts:f})).then(function(){ FONT_SIG = null; DEV_SIG = null; toast('رُفع الخط «'+nm+'» — اختره من القوائم'); render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
+  };
+  fr.readAsDataURL(file);
+});
+document.addEventListener('submit', function(ev){
+  if(!ev.target || ev.target.id !== 'devfonts') return;
+  ev.preventDefault();
+  if(!isDev() || !canWrite()) return;
+  var o = {}; new FormData(ev.target).forEach(function(v,k){ o[k] = String(v==null?'':v); });
+  var f = {}, cert = {}, old = fontCfg();
+  FONT_ROLES.forEach(function(r){
+    var n = fontSafe(o['fx_'+r[0]]) || fontSafe(o['ft_'+r[0]]); if(!n) return;
+    if(r[0].indexOf('c_')===0) cert[r[0].slice(2)] = n; else f[r[0]] = n;
+  });
+  if(Object.keys(cert).length) f.cert = cert;
+  var sz = String(o.appSize||'').trim(); if(sz !== '') f.appSize = Math.max(12, Math.min(22, num(sz)));
+  if(old.custom && old.custom.length) f.custom = old.custom;
+  var d = Object.assign({}, DV()); if(Object.keys(f).length) d.fonts = f; else delete d.fonts;
+  devSave(d).then(function(){ FONT_SIG = null; DEV_SIG = null; toast('حُفظت الخطوط — تصل لكل الحسابات'); render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
+});
+/* كتالوج حقول النماذج (يُولَّد من الكود): [التسمية، النوع] */
+var DEV_FCAT = [["الاسم", "text"], ["العمر", "number"], ["الجنس", "select"], ["ملاحظات", "textarea"], ["اسم الطالب الكامل", "text"], ["الحلقة", "select"], ["الرقم الذاتي (للدخول)", "number"], ["رقم الطالب الداخلي", "number"], ["حالة القبول", "select"], ["تاريخ الميلاد", "date"], ["الرقم الوطني", "text"], ["المدينة / المحافظة", "text"], ["نوع الدراسة", "select"], ["تاريخ التقديم", "date"], ["اسم ولي الأمر", "text"], ["هاتف ولي الأمر", "tel"], ["هاتف الطالب", "tel"], ["العنوان", "text"], ["كلمة المرور الجديدة (مقترحة سهلة — يمكنك تعديلها)", "text"], ["السنة الدراسية", "select"], ["حالة التسجيل", "select"], ["المعلم", "select"], ["المستوى", "select"], ["المرحلة", "select"], ["القسم", "select"], ["ذكور / إناث", "select"], ["تاريخ التسجيل", "date"], ["اسم المنطقة", "text"], ["رمز مختصر (اختياري)", "text"], ["مدير المنطقة (اختياري)", "select"], ["المنطقة: ذكور أم إناث؟", "select"], ["اسم المركز", "text"], ["المنطقة", "select"], ["مشرف المركز", "select"], ["الحي / العنوان", "text"], ["اسم الحلقة", "text"], ["المركز", "select"], ["المعلم المسؤول", "select"], ["سعة الحلقة (اختياري)", "number"], ["الهاتف", "tel"], ["الحالة", "select"], ["اسم المعلم", "text"], ["الحلقة / التخصص", "text"], ["اسم الكتاب", "text"], ["المؤلف", "text"], ["عدد الصفحات", "number"], ["وصف", "textarea"], ["رقم الدرس", "number"], ["عنوان الدرس", "text"], ["من صفحة", "number"], ["إلى صفحة", "number"], ["الأهداف", "textarea"], ["سبب طلب التعديل", "textarea"], ["سبب طلب فتح الحصة", "textarea"], ["سبب الرفض (اختياري)", "textarea"], ["الموضوع", "text"], ["التفاصيل", "textarea"], ["رقم الصفحة", "number"], ["المقدار", "select"], ["نوع التسميع", "select"], ["التقدير", "select"], ["ملاحظة على التسميع", "text"], ["النقاط (سالبة للخصم)", "number"], ["التاريخ", "date"], ["السبب", "text"], ["عنوان الاختبار", "text"], ["العلامة", "number"], ["من", "number"], ["من صفحة (1–", "number"], ["النتيجة", "select"], ["ملاحظة المعلم", "text"], ["ملاحظات (اختياري)", "textarea"], ["نوع الأداء", "select"], ["اسم المادة / المذاكرة", "text"], ["اسم «المجموع»", "text"], ["اسم «المتوسط»", "text"], ["اسم «العلامة النهائية»", "text"], ["التقدير لما دون الحد الأدنى الأخير", "text"], ["المستلم", "select"], ["نوع الشهادة", "select"], ["الجزء (اختياري)", "number"], ["اسم الموقِّع (اختياري)", "text"], ["عبارة إضافية", "text"], ["كلمة المرور", "password"], ["من تاريخ", "date"], ["إلى تاريخ (اختياري)", "date"], ["الطالب", "select"], ["نوع الاختبار", "select"], ["الموضوع (سورة/جزء/باب)", "text"], ["اسم الإدارة", "text"], ["الفترة (سنة-شهر)", "text"], ["ملاحظة (يراها المعلم)", "textarea"], ["تاريخ الزيارة", "date"], ["وقت الزيارة", "text"], ["الدرس", "text"], ["تقييم الأداء", "select"], ["ملاحظات يراها المعلم", "textarea"], ["ملاحظات خاصة — لا يراها المعلم (تُحفظ في ملفه للمشرفين)", "textarea"], ["الجزء المختبَر أو الرشيدي", "select"], ["العلامة (من 100)", "number"], ["معلومات الاختبار (المختبَر/اللجنة…)", "text"], ["تاريخ الاختبار", "date"], ["علامة الاختبار (من 100)", "number"], ["ملاحظات (تصل للمعلم)", "textarea"], ["إلى تاريخ", "date"], ["سبب الإجازة", "textarea"], ["سبب العذر", "textarea"], ["المعلم البديل (اختياري)", "select"], ["الحصص المنفذة", "n"], ["سجلات حضور الطلاب", "n"], ["حاضر", "n"], ["متأخر", "n"], ["غائب", "n"], ["بعذر", "n"], ["نسبة حضور الطلاب %", "p"], ["إدخالات التسميع (صفحات)", "n"], ["نقاط الإضافة", "n"], ["الاختبارات", "n"], ["متوسط نتيجة الاختبارات %", "p"], ["نسبة حضور المعلمين %", "p"], ["تأخر المعلمين (مرات)", "n"]];
+/* ============================================================
+   29_dev_fields.js — تخصيص حقول النماذج من لوحة المبرمج: حذف حقل، أو تحويله إلى قائمة منسدلة
+   settings.dev.fieldx = { «تسمية الحقل»: {hide:1} | {opts:['خيار1','خيار2']} }
+   • يسري على كل نوافذ الإضافة والتعديل المبنية بمحرك النماذج لكل الحسابات.
+   • الإلزام (إجباري/اختياري) في تبويب «حقول النماذج».
+   • تنبيه: حذف حقل يفرض الكود وجوده (كاسم الطالب) قد يمنع الحفظ؛ لذلك يُحذَّر المبرمج.
+   ============================================================ */
+function fxCfg(){ return DV().fieldx || {}; }
+var _field_p29 = field;
+field = function(f, v){
+  try{
+    var o = fxCfg()[f && f.l];
+    if(o && f.t !== 'chk'){
+      if(o.hide) return '';
+      if(o.opts && o.opts.length){
+        var cur = v && v[f.k] != null ? String(v[f.k]) : '', opts = o.opts.slice();
+        if(cur && opts.indexOf(cur) < 0) opts.push(cur);
+        f = Object.assign({}, f, {t:'select', o:[['','اختر…']].concat(opts.map(function(x){ return [x,x]; })), list:null});
+        delete f.ro;
+      }
+    }
+  }catch(e){}
+  return _field_p29.call(this, f, v);
+};
+function devFieldxCard(){
+  var cur = fxCfg(), cat = (typeof DEV_FCAT !== 'undefined') ? DEV_FCAT : [];
+  var rows = cat.map(function(x, i){
+    var o = cur[x[0]] || {}, mode = o.hide ? 'hide' : (o.opts ? 'opts' : '');
+    return '<tr data-fl="'+esc(x[0])+'"><td>'+esc(x[0])+'</td><td>'+esc(x[1])+'</td><td><select name="fa_'+i+'"><option value=""'+(mode===''?' selected':'')+'>كما هو</option><option value="hide"'+(mode==='hide'?' selected':'')+'>حذف الحقل</option><option value="opts"'+(mode==='opts'?' selected':'')+'>قائمة منسدلة</option></select></td>'+
+      '<td><input type="text" name="fo_'+i+'" value="'+esc((o.opts||[]).join('، '))+'" placeholder="الخيارات مفصولة بفاصلة" style="min-width:180px"></td></tr>';
+  }).join('');
+  return '<form class="card" id="devfieldx" novalidate><h2>تخصيص الحقول: حذف أو قائمة منسدلة</h2>'+
+    '<p class="note">لأي حقل في نوافذ الإضافة والتعديل: احذفه، أو حوّله إلى قائمة منسدلة بخيارات تكتبها مفصولة بفاصلة. يسري على كل الحسابات. للإجباري/الاختياري استعمل تبويب «حقول النماذج».</p>'+
+    '<p class="note">تنبيه: لا تحذف حقلاً يتطلبه الحفظ (مثل اسم الطالب) وإلا لن يُقبل النموذج.</p>'+
+    '<input type="search" id="devfxsearch" placeholder="بحث عن حقل…" style="width:100%;margin:8px 0">'+
+    '<div style="max-height:60vh;overflow:auto"><table class="tbl" style="width:100%"><thead><tr><th>الحقل</th><th>نوعه</th><th>الإجراء</th><th>الخيارات</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    '<div class="mact" style="margin-top:14px"><button type="submit" class="btn pri">حفظ</button></div></form>';
+}
+document.addEventListener('input', function(ev){
+  if(!ev.target || ev.target.id !== 'devfxsearch') return;
+  var q = ev.target.value.trim();
+  document.querySelectorAll('#devfieldx tbody tr').forEach(function(tr){ tr.style.display = (!q || (tr.getAttribute('data-fl')||'').indexOf(q) >= 0) ? '' : 'none'; });
+});
+document.addEventListener('submit', function(ev){
+  if(!ev.target || ev.target.id !== 'devfieldx') return;
+  ev.preventDefault();
+  if(!isDev() || !canWrite()) return;
+  var o = {}; new FormData(ev.target).forEach(function(v,k){ o[k] = String(v==null?'':v); });
+  var cat = (typeof DEV_FCAT !== 'undefined') ? DEV_FCAT : [], fx = {}, bad = '';
+  cat.forEach(function(x, i){
+    var a = o['fa_'+i];
+    if(a === 'hide') fx[x[0]] = {hide:1};
+    else if(a === 'opts'){
+      var l = String(o['fo_'+i]||'').split(/[,،\n]/).map(function(z){ return z.trim(); }).filter(Boolean).slice(0,60);
+      if(l.length < 2) bad = bad || x[0]; else fx[x[0]] = {opts:l};
+    }
+  });
+  if(bad){ toast('اكتب خيارين على الأقل للحقل «'+bad+'»'); return; }
+  var d = Object.assign({}, DV()); if(Object.keys(fx).length) d.fieldx = fx; else delete d.fieldx;
+  devSave(d).then(function(){ DEV_SIG = null; toast('حُفظ تخصيص الحقول — يصل لكل الحسابات'); render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
+});
+/* ============================================================
+   30_dev_cert_logos.js — شعارات الشهادة والعلامة المائية قابلة للتعديل من لوحة المبرمج
+   settings.dev.cl = {l1, l2, wm (صور data:image)، wmOn:0|1، wmOp (3–40 %)، wmSize (30–90 %)}
+   • l1 = الشعار اليمين، l2 = الشعار اليسار، wm = العلامة المائية في وسط الشهادة.
+   • يسري على الشهادات الجديدة وعند فتح أي شهادة (عرض/طباعة/PDF/تنزيل) لكل الحسابات.
+   • الأنماط مضمَّنة داخل الصورة نفسها فلا تضيع العلامة المائية في الطباعة أو التنزيل.
+   ============================================================ */
+/* ---------- حذف الخلفية البيضاء تلقائياً ---------- */
+function devRemoveBg(dataUrl){
+  return new Promise(function(res){
+    var im = new Image();
+    im.onerror = function(){ res(dataUrl); };
+    im.onload = function(){
+      try{
+        var w = im.width, h = im.height, c = document.createElement('canvas'); c.width = w; c.height = h;
+        var g = c.getContext('2d'); g.drawImage(im, 0, 0);
+        var img = g.getImageData(0, 0, w, h), d = img.data, n = w*h;
+        function px(i){ return i*4; }
+        // إن كانت الصورة شفافة أصلاً عند الزوايا فلا شيء نفعله
+        var cs = [0, w-1, (h-1)*w, n-1], tr = 0;
+        cs.forEach(function(i){ if(d[px(i)+3] < 200) tr++; });
+        if(tr >= 3){ res(dataUrl); return; }
+        function light(i){ var o = px(i); return d[o+3] > 0 && Math.min(d[o], d[o+1], d[o+2]) >= 225; }
+        var seen = new Uint8Array(n), q = new Int32Array(n), qh = 0, qt = 0, i, x, y;
+        function push(i){ if(!seen[i] && light(i)){ seen[i] = 1; q[qt++] = i; } }
+        for(x=0;x<w;x++){ push(x); push((h-1)*w+x); }
+        for(y=0;y<h;y++){ push(y*w); push(y*w+w-1); }
+        if(!qt){ res(dataUrl); return; }          // الحواف ليست بيضاء: لا خلفية بيضاء
+        while(qh < qt){ i = q[qh++]; x = i % w; y = (i - x) / w;
+          if(x>0) push(i-1); if(x<w-1) push(i+1); if(y>0) push(i-w); if(y<h-1) push(i+w); }
+        // الخلفية تصبح شفافة، وبكسلات الحافة المجاورة تُنعَّم (إزالة هالة بيضاء)
+        for(i=0;i<n;i++){
+          var o = px(i);
+          if(seen[i]){ d[o+3] = 0; continue; }
+          var edge = false;
+          x = i % w; y = (i - x) / w;
+          if((x>0&&seen[i-1])||(x<w-1&&seen[i+1])||(y>0&&seen[i-w])||(y<h-1&&seen[i+w])) edge = true;
+          if(edge){ var m = Math.min(d[o], d[o+1], d[o+2]); if(m > 190){ d[o+3] = Math.round(d[o+3] * Math.max(0, Math.min(1, (250 - m) / 60))); } }
+        }
+        g.putImageData(img, 0, 0);
+        res(c.toDataURL('image/png'));
+      }catch(e){ res(dataUrl); }
+    };
+    im.src = dataUrl;
+  });
+}
+var _devImgResize_p30 = devImgResize;
+devImgResize = function(file, max){
+  var p = _devImgResize_p30(file, max);
+  if(S.ui && S.ui.devKeepBg) return p;
+  return p.then(devRemoveBg);
+};
+function clCfg(){ return DV().cl || {}; }
+function clImg(s){ return /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(String(s||'')) ? s : ''; }
+certLogosHtml = function(){
+  var c = clCfg(), brand = clImg(((DV().brand)||{}).logo), old = '';
+  try{
+    var m = getComputedStyle(document.documentElement).getPropertyValue('--logo-img').match(/url\(\s*["']?([^"')]+)["']?\s*\)/);
+    if(m) old = m[1];
+  }catch(e){}
+  var l1 = clImg(c.l1) || old || '', l2 = clImg(c.l2) || LOGO_NEW, wm = clImg(c.wm) || clImg(c.l1) || brand || LOGO_NEW;
+  function im(cls, src){ return src ? '<img class="c-logo '+cls+'" src="'+src+'" alt="">' : ''; }
+  var op = num(c.wmOp); op = (op >= 3 && op <= 40) ? op/100 : .10;
+  var sz = num(c.wmSize); sz = (sz >= 30 && sz <= 90) ? sz : 58;
+  var wmh = (c.wmOn === 0 || c.wmOn === '0') ? '' :
+    '<img class="c-wm" src="'+wm+'" alt="" style="position:absolute;left:50%;top:50%;width:'+sz+'%;max-width:560px;transform:translate(-50%,-50%);opacity:'+op+';pointer-events:none;z-index:0">';
+  return im('c-l1', l1) + im('c-l2', l2) + wmh;
+};
+var CL_SLOTS = [['l1','الشعار اليمين (أعلى الشهادة)',260],['l2','الشعار اليسار (أعلى الشهادة)',260],['wm','العلامة المائية (وسط الشهادة)',520]];
+function devCertLogosCard(){
+  var c = clCfg(), pend = S.ui.devCl || {};
+  var rows = CL_SLOTS.map(function(x){
+    var cur = pend[x[0]] !== undefined ? pend[x[0]] : (c[x[0]] || '');
+    return '<div class="fld"><label>'+x[1]+'</label><input type="file" accept="image/png,image/jpeg,image/webp" data-clfile="'+x[0]+'">'+
+      '<div style="margin-top:8px;display:flex;gap:10px;align-items:center">'+
+      (cur ? '<img src="'+esc(cur)+'" alt="" style="width:72px;height:72px;object-fit:contain;border:1px solid var(--line);border-radius:10px;background:#fff"><button type="button" class="btn sm" data-act="devClClear" data-s="'+x[0]+'">إزالة (الرجوع للأصلي)</button>' : '<span class="note">الشعار الأصلي</span>')+
+      '</div></div>';
+  }).join('');
+  return '<form class="card" id="devcl" novalidate><h2>شعارات الشهادة والعلامة المائية</h2>'+
+    '<p class="note">ارفع شعاراً جديداً لأي موضع فيتبدّل تلقائياً في كل الشهادات (الجديدة والقديمة عند فتحها) لكل الحسابات. الصور تُصغَّر تلقائياً. الأفضل PNG بخلفية شفافة. إن لم ترفع علامة مائية استُعمل الشعار اليمين.</p>'+
+    '<div class="cfg" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px">'+rows+'</div>'+
+    '<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="devkeepbg"'+(S.ui.devKeepBg?' checked':'')+'> إبقاء الخلفية البيضاء للصور المرفوعة (الافتراضي: تُحذف تلقائياً وتبقى الشعار فقط)</label>'+
+    '<div class="cfg" style="margin-top:12px">'+
+      '<div class="fld"><label>العلامة المائية</label><select name="wmOn"><option value="1"'+(c.wmOn===0?'':' selected')+'>ظاهرة</option><option value="0"'+(c.wmOn===0?' selected':'')+'>مخفية</option></select></div>'+
+      devNumField('wmOp','شدة العلامة المائية (%)', c.wmOp, 'الافتراضي 10 — من 3 إلى 40',3,40)+
+      devNumField('wmSize','حجم العلامة المائية (% من عرض الشهادة)', c.wmSize, 'الافتراضي 58 — من 30 إلى 90',30,90)+
+    '</div><div class="mact" style="margin-top:14px"><button type="submit" class="btn pri">حفظ</button><button type="button" class="btn" data-act="devClReset">إرجاع الأصلي</button></div></form>';
+}
+document.addEventListener('change', function(ev){
+  var t = ev.target, s = t && t.getAttribute && t.getAttribute('data-clfile'); if(!s) return;
+  var f = t.files && t.files[0]; if(!f) return;
+  if(f.size > 8*1024*1024){ toast('الصورة كبيرة (الحد 8 ميغابايت)'); return; }
+  var mx = CL_SLOTS.filter(function(x){return x[0]===s;})[0][2];
+  devImgResize(f, mx).then(function(u){ S.ui.devCl = Object.assign({}, S.ui.devCl||{}); S.ui.devCl[s] = u; render(); }, function(e){ toast(e.message || 'تعذّر قراءة الصورة'); });
+});
+ACT.devClClear = function(d){ S.ui.devCl = Object.assign({}, S.ui.devCl||{}); S.ui.devCl[d.s] = ''; render(); };
+ACT.devClReset = function(){
+  if(!confirm('إرجاع شعارات الشهادة والعلامة المائية إلى الأصل؟')) return;
+  var dd = Object.assign({}, DV()); delete dd.cl; delete S.ui.devCl;
+  devSave(dd).then(function(){ DEV_SIG = null; toast('أُرجعت الشعارات الأصلية'); render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
+};
+document.addEventListener('submit', function(ev){
+  if(!ev.target || ev.target.id !== 'devcl') return;
+  ev.preventDefault();
+  if(!isDev() || !canWrite()) return;
+  var o = {}; new FormData(ev.target).forEach(function(v,k){ o[k] = String(v==null?'':v); });
+  var old = clCfg(), pend = S.ui.devCl || {}, c = {};
+  CL_SLOTS.forEach(function(x){ var v = pend[x[0]] !== undefined ? pend[x[0]] : (old[x[0]] || ''); if(clImg(v)) c[x[0]] = v; });
+  if(o.wmOn === '0') c.wmOn = 0;
+  if(String(o.wmOp||'').trim() !== '') c.wmOp = Math.max(3, Math.min(40, num(o.wmOp)));
+  if(String(o.wmSize||'').trim() !== '') c.wmSize = Math.max(30, Math.min(90, num(o.wmSize)));
+  var dd = Object.assign({}, DV()); if(Object.keys(c).length) dd.cl = c; else delete dd.cl;
+  if(JSON.stringify(dd).length > 1500*1024){ toast('حجم الصور كبير — استعمل صوراً أصغر'); return; }
+  devSave(dd).then(function(){ delete S.ui.devCl; DEV_SIG = null; toast('حُفظت شعارات الشهادة — تظهر في كل الشهادات'); render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
+});
+
+document.addEventListener('change', function(ev){ if(ev.target && ev.target.id === 'devkeepbg'){ S.ui.devKeepBg = !!ev.target.checked; } });
+/* ============================================================
    نهاية التطبيق
    ============================================================ */
 console.log('%c✓ حلقات أنوار الهداية — جاهز','color:#08807A;font-weight:bold;font-size:14px');
@@ -17792,6 +19172,15 @@ Object.assign(TR,{"على الآيفون: أضف التطبيق إلى الشا�
 Object.assign(TR,{"لم يسمع":"Dinlemedi","عنده اختبار":"Sınavı var"," — لا تسميع في هذه الحصة":" — bu derste okuma yok"," لا يسمع":" dinlemiyor"," عنده اختبار باستمرار":" art arda sınavı var","لم يسمع ":"Dinlemedi: ","عنده اختبار ":"Sınavı var: "," مرات متتالية — تابع الطالب مع ولي أمره":" kez üst üste — öğrenciyi velisiyle takip edin","غائب — لا تسميع":"Yok — okuma yok"});
 Object.assign(TR,{"يمكنك طلب فتح حصة، فيصل الطلب إلى مشرف مركزك ليوافق أو يرفض.":"Ders açma talebinde bulunabilirsiniz; talep merkez denetmeninize iletilir, o da onaylar veya reddeder.","طلبك قيد المراجعة من المشرف — ستصلك نتيجته في الإشعارات.":"Talebiniz denetmen tarafından inceleniyor — sonuç bildirimlerinizde görünecek.","طلب فتح حصة":"Ders açma talebi","لا يمكن فتح الحصة الآن":"Ders şu anda açılamaz","سبب طلب فتح الحصة":"Ders açma talebinin sebebi","اكتب سبب طلب فتح الحصة.":"Ders açma talebinin sebebini yazın.","أُرسل طلب فتح الحصة إلى مشرف المركز":"Ders açma talebi merkez denetmenine gönderildi","تمت الموافقة — يمكن للمعلم فتح الحصة":"Onaylandı — öğretmen dersi açabilir","طلبات تعديل الحصص بعد انتهاء المدة، وطلبات فتح حصة خارج الجدول":"Süre dolduktan sonra ders düzenleme talepleri ve programdışı ders açma talepleri"," طلب بانتظار موافقتك":" talep onayınızı bekliyor","طلبات تعديل أو فتح حصة من المعلمين":"Öğretmenlerden gelen düzenleme veya ders açma talepleri","وافق المشرف على فتح الحصة":"Denetmen dersin açılmasını onayladı","رُفض طلب فتح الحصة":"Ders açma talebi reddedildi","وافق المشرف على تعديل الحصة":"Denetmen ders düzenlemeyi onayladı","رُفض طلب تعديل الحصة":"Ders düzenleme talebi reddedildi"});
 Object.assign(TR,{"رفضت قاعدة البيانات الحفظ: ": "Veritabanı kaydı reddetti: ", "فُعّلت إشعارات النظام والنغمة. إشعارات الخلفية تحتاج تشغيل STEP-8 في Supabase.": "Sistem bildirimleri ve zil sesi etkinleştirildi. Arka plan bildirimleri için Supabase'de STEP-8 çalıştırılmalı.", "فُعّلت إشعارات النظام والنغمة، لكن تعذّر تفعيل إشعارات الخلفية: ": "Sistem bildirimleri ve zil sesi etkinleştirildi, ancak arka plan bildirimleri etkinleştirilemedi: ", "تم تفعيل الإشعارات على هذا الجهاز ✅": "Bildirimler bu cihazda etkinleştirildi ✅"});
+Object.assign(TR,{"مبرمج": "Geliştirici", "لوحة المبرمج": "Geliştirici paneli", "المبرمج": "Geliştirici", "الإدارة": "Yönetim", "غير مصرّح": "Yetkisiz", "تحكّم كامل بالتطبيق دون تعديل الكود — كل تغيير يصل لكل الحسابات تلقائياً": "Kodu değiştirmeden uygulamanın tam kontrolü — her değişiklik tüm hesaplara otomatik ulaşır", "الهوية والألوان": "Kimlik ve renkler", "القواعد والتوقيتات": "Kurallar ve zamanlamalar", "الخطط والملفات": "Planlar ve dosyalar", "النصوص والميزات": "Metinler ve özellikler", "الهوية البصرية": "Görsel kimlik", "اسم المؤسسة": "Kurum adı", "الشعار (صورة PNG/JPG — يُصغَّر تلقائياً ويظهر في كل الشاشات والشهادات)": "Logo (PNG/JPG — otomatik küçültülür, tüm ekranlarda ve sertifikalarda görünür)", "الشعار الأصلي": "Orijinal logo", "إزالة الشعار الجديد": "Yeni logoyu kaldır", "الألوان": "Renkler", "اللون الأساسي": "Ana renk", "اللون الأساسي الفاتح": "Açık ana renk", "خلفية القائمة الجانبية": "Yan menü arka planı", "نص القائمة الجانبية": "Yan menü metni", "لون التمييز (الذهبي)": "Vurgu rengi (altın)", "لون النجاح": "Başarı rengi", "لون الخطأ والتنبيه": "Hata ve uyarı rengi", "اللون الأساسي يولّد تلقائياً ألوان الوضع الليلي والقائمة إن لم تحدّدها يدوياً. الألوان الافتراضية لا تُحفظ.": "Ana renk, elle belirlenmezse gece modu ve menü renklerini otomatik üretir. Varsayılan renkler kaydedilmez.", "حفظ الهوية": "Kimliği kaydet", "إرجاع الهوية الأصلية": "Orijinal kimliğe dön", "إرجاع الهوية (الشعار والألوان والاسم) إلى الأصل؟": "Kimlik (logo, renkler ve ad) orijinaline döndürülsün mü?", "أُرجعت الهوية الأصلية": "Orijinal kimlik geri yüklendi", "فشل الحفظ: ": "Kaydetme başarısız: ", "حُفظت الهوية — تظهر لكل الحسابات": "Kimlik kaydedildi — tüm hesaplarda görünür", "حُفظت القواعد": "Kurallar kaydedildi", "حُفظت النصوص والقائمة": "Metinler ve menü kaydedildi", "الصورة كبيرة (الحد 8 ميغابايت)": "Resim çok büyük (en fazla 8 MB)", "تعذّر قراءة الصورة": "Resim okunamadı", "تعذّرت قراءة الملف": "Dosya okunamadı", "الملف ليس صورة صالحة": "Dosya geçerli bir resim değil", "التوقيتات وقواعد الحصص": "Zamanlamalar ve ders kuralları", "مدة تعديل الحصة بعد اكتمالها (ساعات)": "Ders tamamlandıktan sonra düzenleme süresi (saat)", "فارغ = 24 ساعة، 0 = قفل فوري. يُطبَّق في الخادم.": "Boş = 24 saat, 0 = anında kilit. Sunucuda uygulanır.", "الإغلاق التلقائي للحصة المفتوحة (دقائق)": "Açık dersin otomatik kapanması (dakika)", "0 = معطّل": "0 = kapalı", "قيد وقت فتح الحصة (قبل بدء الدوام)": "Ders açma zamanı kısıtı (mesai başlamadan önce)", "مفعّل (حسب جدول الحلقة)": "Açık (halka programına göre)", "معطّل — يستطيع المعلم فتح الحصة في أي وقت": "Kapalı — öğretmen dersi istediği zaman açabilir", "أيام السماح الافتراضية لتسجيل تفقد الحضور الفائت": "Geçmiş yoklama kaydı için varsayılan izin günleri", "الافتراضي 3": "Varsayılan 3", "عدد مرات «لم يسمع/عنده اختبار» المتتالية قبل التنبيه": "Uyarıdan önce ardışık «dinlemedi/sınavı var» sayısı", "نقاط الطلاب": "Öğrenci puanları", "حاضر": "Mevcut", "متأخر": "Geç", "غائب": "Yok", "جيد": "İyi", "جيد جداً": "Çok iyi", "ممتاز": "Mükemmel", "إعادة": "Tekrar", "أيام سلسلة الحضور": "Devam serisi günleri", "مكافأة السلسلة": "Seri ödülü", "معامل الاختبار": "Sınav katsayısı", "حفظ القواعد": "Kuralları kaydet", "الخطط والمناهج": "Planlar ve müfredat", "استورد خطط الكتب والدروس والأهداف من ملف Excel، أو عدّلها من شاشة الكتب. تظهر الخطط فوراً للمعلمين حسب مستوى حلقاتهم.": "Kitap, ders ve hedef planlarını Excel dosyasından içe aktarın veya kitaplar ekranından düzenleyin. Planlar öğretmenlere halka seviyelerine göre anında görünür.", "تنزيل قالب Excel لخطط الكتب": "Kitap planları için Excel şablonunu indir", "رفع ملف خطط (Excel)": "Plan dosyası yükle (Excel)", "استيراد كتب (Excel)": "Kitap içe aktar (Excel)", "تعديل الكتب والدروس": "Kitapları ve dersleri düzenle", "ملفات PDF: لا يقرؤها التطبيق مباشرة. أرسل الملف لـClaude في المحادثة ليحوّله إلى Excel جاهز للاستيراد.": "PDF dosyaları: uygulama doğrudan okuyamaz. Dosyayı sohbette Claude'a gönderin, içe aktarmaya hazır Excel'e dönüştürsün.", "النصوص والمسميات": "Metinler ve adlandırmalar", "سطر لكل تغيير بصيغة: ": "Her değişiklik için bir satır: ", "النص الحالي": "Mevcut metin", "النص الجديد": "Yeni metin", ". يُستبدل في كل الشاشات (باللغة العربية). مثال: ": ". Tüm ekranlarda değiştirilir (Arapça dilinde). Örnek: ", "النص الحالي => النص الجديد": "Mevcut metin => Yeni metin", "الأقسام الظاهرة في القائمة": "Menüde görünen bölümler", "ألغِ التحديد لإخفاء قسم عن كل الحسابات (لا يتأثر حساب المبرمج).": "Bir bölümü tüm hesaplardan gizlemek için işareti kaldırın (geliştirici hesabı etkilenmez).", "حفظ": "Kaydet", "إعدادات المبرمج لا يغيّرها إلا حساب المبرمج.": "Geliştirici ayarlarını yalnızca geliştirici hesabı değiştirebilir."});
+Object.assign(TR,{"حجم ومكان الأزرار": "Düğme boyutu ve konumu", "حجم كل الأزرار (1 = الحالي، 1.3 = أكبر، 0.85 = أصغر)": "Tüm düğmelerin boyutu (1 = mevcut, 1.3 = daha büyük, 0.85 = daha küçük)", "من 0.7 إلى 1.8": "0,7 ile 1,8 arası", "استدارة الزوايا (بكسل)": "Köşe yuvarlaklığı (piksel)", "0 = حادة، 20 = دائرية": "0 = keskin, 20 = yuvarlak", "المسافة بين الأزرار (بكسل)": "Düğmeler arası boşluk (piksel)", "مكان صفوف الأزرار": "Düğme sıralarının konumu", "كما هو": "Olduğu gibi", "بداية السطر": "Satır başı", "الوسط": "Orta", "نهاية السطر": "Satır sonu", "موزّعة على العرض": "Genişliğe yayılmış", "أزرار الحفظ في النوافذ والنماذج": "Pencere ve formlardaki kaydet düğmeleri", "كما هي": "Olduğu gibi", "ثابتة أسفل الشاشة أثناء التمرير": "Kaydırırken ekranın altında sabit", "زر بعينه": "Belirli bir düğme", "اسم الزر =&gt; الإجراء": "Düğme adı => işlem", "اسم الزر": "Düğme adı", "الإجراء": "İşlem", "الإجراءات: ": "İşlemler: ", " (إخفاء، صغير، كبير، أول الصف، آخر الصف، يُدفع لنهاية السطر). اسم الزر هو قيمة data-act (القائمة أدناه).": " (gizle, küçük, büyük, sıranın başı, sıranın sonu, satır sonuna it). Düğme adı data-act değeridir (liste aşağıda).", "أسماء الأزرار المتاحة": "Kullanılabilir düğme adları", "إرجاع الافتراضي": "Varsayılana dön", "حُفظ حجم ومكان الأزرار — يصل لكل الحسابات": "Düğme boyutu ve konumu kaydedildi — tüm hesaplara ulaşır", "أُرجعت الأزرار للوضع الافتراضي": "Düğmeler varsayılana döndürüldü"});
+Object.assign(TR,{"أزرار ووظائف جديدة": "Yeni düğmeler ve işlevler", "اختصارات": "Kısayollar", "القسم غير موجود": "Bölüm bulunamadı", "الإجراء غير موجود": "İşlem bulunamadı", "الرابط غير صالح": "Bağlantı geçersiz", "سطر لكل زر بصيغة: ": "Her düğme için bir satır: ", "الاسم | النوع | القيمة | المكان | الأدوار": "Ad | Tür | Değer | Konum | Roller", " فتح رابط (https:// أو mailto:)": " bağlantı aç (https:// veya mailto:)", " محادثة واتساب (القيمة رقم الهاتف بالصيغة الدولية)": " WhatsApp sohbeti (değer: uluslararası biçimde telefon numarası)", " اتصال هاتفي": " telefon araması", " صفحة نصية جديدة (القيمة: النص)": " yeni metin sayfası (değer: metin)", " فتح قسم موجود في التطبيق (القيمة: اسم القسم)": " uygulamadaki mevcut bir bölümü aç (değer: bölüm adı)", " تشغيل وظيفة موجودة في التطبيق (القيمة: اسمها)": " uygulamadaki mevcut bir işlevi çalıştır (değer: adı)", "المكان: ": "Konum: ", " القائمة الجانبية، ": " yan menü, ", " لوحة التحكم، ": " kontrol paneli, ", " الاثنان": " ikisi de", "الأدوار: ": "Roller: ", " أو قائمة مفصولة بفواصل من ": " veya virgülle ayrılmış liste: ", "واتساب الدعم | wa | 963912345678 | dash | teacher,student": "Destek WhatsApp | wa | 963912345678 | dash | teacher,student", "حُفظت الأزرار والوظائف — تصل لكل الحسابات": "Düğmeler ve işlevler kaydedildi — tüm hesaplara ulaşır", " ويمكن حصرها بأدوار: ": " ve belirli rollerle sınırlanabilir: "});
+Object.assign(TR,{"شهادة صحيحة": "Geçerli sertifika", "شهادة غير موجودة": "Sertifika bulunamadı", "لم نجد شهادة بهذا الرمز في سجلات المؤسسة.": "Bu kodla kurum kayıtlarında sertifika bulunamadı.", "إغلاق": "Kapat"});
+Object.assign(TR,{"الخطوط": "Yazı tipleri", "خط التطبيق (النصوص العامة)": "Uygulama yazı tipi (genel metinler)", "خط العناوين والأرقام الكبيرة": "Başlık ve büyük rakamlar yazı tipi", "خط نص القرآن (صفحة التلاوة)": "Kur'an metni yazı tipi (tilavet sayfası)", "الشهادة: اسم المؤسسة": "Sertifika: kurum adı", "الشهادة: عنوان الشهادة": "Sertifika: sertifika başlığı", "الشهادة: اسم الطالب": "Sertifika: öğrenci adı", "الشهادة: نص الشهادة": "Sertifika: sertifika metni", "الشهادة: التاريخ والرقم والتوقيع": "Sertifika: tarih, numara ve imza", "الافتراضي": "Varsayılan", "خطوطك المرفوعة": "Yüklediğiniz yazı tipleri", "خطوط Google": "Google yazı tipleri", "أو اكتب اسم أي خط من Google Fonts": "veya herhangi bir Google Fonts yazı tipi adı yazın", "اختر خطاً لكل موضع، وسيحمّله التطبيق تلقائياً من Google Fonts ويظهر لكل الحسابات (الشاشة والطباعة والتنزيل). المعاينة تحت كل حقل. يحتاج الجهاز اتصالاً بالإنترنت لتحميل الخط أول مرة.": "Her konum için bir yazı tipi seçin; uygulama Google Fonts'tan otomatik yükler ve tüm hesaplarda görünür (ekran, yazdırma, indirme). Önizleme her alanın altındadır. Yazı tipinin ilk yüklenmesi için internet gerekir.", "حجم خط التطبيق (بكسل)": "Uygulama yazı tipi boyutu (piksel)", "الافتراضي 15 — من 12 إلى 22": "Varsayılan 15 — 12 ile 22 arası", "رفع ملف خط": "Yazı tipi dosyası yükle", "ملف woff2 أو ttf أو otf (حتى 400 كيلوبايت). يظهر باسمه في القوائم أعلاه بعد الرفع.": "woff2, ttf veya otf dosyası (en fazla 400 KB). Yüklendikten sonra yukarıdaki listelerde adıyla görünür.", "اسم الخط (مثلاً MyFont)": "Yazı tipi adı (ör. MyFont)", "حذف": "Sil", "حفظ الخطوط": "Yazı tiplerini kaydet", "إرجاع الخطوط الافتراضية": "Varsayılan yazı tiplerine dön", "إرجاع كل الخطوط إلى الافتراضي؟": "Tüm yazı tipleri varsayılana döndürülsün mü?", "حُذف الخط": "Yazı tipi silindi", "أُرجعت الخطوط الافتراضية": "Varsayılan yazı tipleri geri yüklendi", "اكتب اسماً للخط بالأحرف الإنجليزية": "Yazı tipi için Latin harflerle bir ad yazın", "الملف كبير (الحد 400 كيلوبايت)": "Dosya büyük (en fazla 400 KB)", "مجموع الخطوط المرفوعة كبير": "Yüklenen yazı tiplerinin toplamı çok büyük", "حُفظت الخطوط — تصل لكل الحسابات": "Yazı tipleri kaydedildi — tüm hesaplara ulaşır"});
+Object.assign(TR,{"تخصيص الحقول (حذف/قائمة)": "Alan özelleştirme (sil/liste)", "تخصيص الحقول: حذف أو قائمة منسدلة": "Alan özelleştirme: sil veya açılır liste", "لأي حقل في نوافذ الإضافة والتعديل: احذفه، أو حوّله إلى قائمة منسدلة بخيارات تكتبها مفصولة بفاصلة. يسري على كل الحسابات. للإجباري/الاختياري استعمل تبويب «حقول النماذج».": "Ekleme ve düzenleme pencerelerindeki her alan için: silin veya virgülle ayırdığınız seçeneklerle açılır listeye dönüştürün. Tüm hesaplara uygulanır. Zorunlu/isteğe bağlı için «Form alanları» sekmesini kullanın.", "تنبيه: لا تحذف حقلاً يتطلبه الحفظ (مثل اسم الطالب) وإلا لن يُقبل النموذج.": "Uyarı: Kaydın gerektirdiği bir alanı (ör. öğrenci adı) silmeyin, aksi halde form kabul edilmez.", "نوعه": "Türü", "الإجراء": "İşlem", "الخيارات": "Seçenekler", "حذف الحقل": "Alanı sil", "قائمة منسدلة": "Açılır liste", "الخيارات مفصولة بفاصلة": "Virgülle ayrılmış seçenekler", "اختر…": "Seçin…", "حُفظ تخصيص الحقول — يصل لكل الحسابات": "Alan özelleştirmesi kaydedildi — tüm hesaplara ulaşır", "أزرار التسميع و«لم يسمع/عنده اختبار»": "Okuma düğmeleri ve «dinlemedi/sınavı var»", "لا تظهر إلا بعد تسجيل حضور الطالب": "Yalnızca öğrencinin yoklaması girildikten sonra görünür", "تظهر دائماً": "Her zaman görünür", "الطالب الحاضر بلا تسميع أو حالة": "Okuması veya durumu olmayan mevcut öğrenci", "يُمنع حفظ الحصة حتى يُسجَّل له شيء": "Bir kayıt girilene kadar ders kaydedilemez", "يُحفظ دون إغلاق الحصة مع تنبيه": "Ders kapatılmadan uyarıyla kaydedilir", "لا قيد": "Kısıt yok", "سجّل تسميعاً أو «لم يسمع/عنده اختبار» لكل طالب حاضر قبل الحفظ — المتبقي: ": "Kaydetmeden önce her mevcut öğrenci için okuma veya «dinlemedi/sınavı var» girin — kalan: "});
+Object.assign(TR,{"شعارات الشهادة": "Sertifika logoları", "شعارات الشهادة والعلامة المائية": "Sertifika logoları ve filigran", "الشعار اليمين (أعلى الشهادة)": "Sağ logo (sertifikanın üstü)", "الشعار اليسار (أعلى الشهادة)": "Sol logo (sertifikanın üstü)", "العلامة المائية (وسط الشهادة)": "Filigran (sertifikanın ortası)", "إزالة (الرجوع للأصلي)": "Kaldır (orijinale dön)", "ارفع شعاراً جديداً لأي موضع فيتبدّل تلقائياً في كل الشهادات (الجديدة والقديمة عند فتحها) لكل الحسابات. الصور تُصغَّر تلقائياً. الأفضل PNG بخلفية شفافة. إن لم ترفع علامة مائية استُعمل الشعار اليمين.": "Herhangi bir konum için yeni bir logo yükleyin; tüm sertifikalarda (yeni ve açıldığında eski) tüm hesaplar için otomatik değişir. Resimler otomatik küçültülür. Şeffaf arka planlı PNG önerilir. Filigran yüklemezseniz sağ logo kullanılır.", "العلامة المائية": "Filigran", "ظاهرة": "Görünür", "مخفية": "Gizli", "شدة العلامة المائية (%)": "Filigran yoğunluğu (%)", "الافتراضي 10 — من 3 إلى 40": "Varsayılan 10 — 3 ile 40 arası", "حجم العلامة المائية (% من عرض الشهادة)": "Filigran boyutu (sertifika genişliğinin %'si)", "الافتراضي 58 — من 30 إلى 90": "Varsayılan 58 — 30 ile 90 arası", "إرجاع الأصلي": "Orijinale dön", "إرجاع شعارات الشهادة والعلامة المائية إلى الأصل؟": "Sertifika logoları ve filigran orijinale döndürülsün mü?", "أُرجعت الشعارات الأصلية": "Orijinal logolar geri yüklendi", "حجم الصور كبير — استعمل صوراً أصغر": "Resim boyutu büyük — daha küçük resimler kullanın", "حُفظت شعارات الشهادة — تظهر في كل الشهادات": "Sertifika logoları kaydedildi — tüm sertifikalarda görünür"});
+Object.assign(TR,{"إبقاء الخلفية البيضاء للصور المرفوعة (الافتراضي: تُحذف تلقائياً وتبقى الشعار فقط)": "Yüklenen resimlerde beyaz arka planı koru (varsayılan: otomatik silinir, yalnızca logo kalır)"});
+Object.assign(TR,{"الشعار (صورة PNG/JPG — يُصغَّر وتُحذف خلفيته البيضاء تلقائياً ويظهر في كل الشاشات والشهادات)": "Logo (PNG/JPG — küçültülür, beyaz arka planı otomatik silinir ve tüm ekranlarda ve sertifikalarda görünür)"});
 var AL=/[\u0600-\u06FF]/, EX=Object.create(null), BK=Object.create(null);
 Object.keys(TR).forEach(function(k){ EX[k]=TR[k];
   if(k.length>=3){ var m=/[\u0600-\u06FF]+/.exec(k); if(m){ (BK[m[0]]=BK[m[0]]||[]).push({k:k,o:m.index}); } } });
