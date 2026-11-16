@@ -2658,19 +2658,19 @@ function sbAdapter(cl){
   var lastSync='1970-01-01T00:00:00Z', lastFull=0, syncing=false;
   /* الحضور (ملف 28): يُقرأ عبر attendance_scoped (علامات نطاقك فقط) من جدول attendance_marks؛ إن لم تكن الدالة منشورة نرجع للقراءة المباشرة من docs */
   function attScoped(){
-    var r=(typeof myRole==='function')?myRole():'';
+    var r=(typeof dataRole==='function')?dataRole():'';
     return !!r&&r!=='pending';      /* كل الأدوار: الحضور يُقرأ عبر attendance_scoped (جدول attendance_marks) لا من docs */
   }
   function attFetch(since){
     return cl.rpc('attendance_scoped',{p_since:since||null}).then(function(r){
       if(!r.error)return r.data||[];
-      var rr=(typeof myRole==='function')?myRole():'', cs=(rr==='student'||rr==='parent')?['attendance']:['attendance','tattendance'];
+      var rr=(typeof dataRole==='function')?dataRole():'', cs=(rr==='student'||rr==='parent')?['attendance']:['attendance','tattendance'];
       return cl.from('docs').select('col,id,data,updated_at').in('col',cs).then(function(q){return q.error?[]:(q.data||[]);});   /* الدالة غير منشورة بعد */
     });
   }
   function colsForRole(){
     var all=COLS.concat(['settings']);
-    var r=(typeof myRole==='function')?myRole():'';
+    var r=(typeof dataRole==='function')?dataRole():'';
     if(attScoped())all=all.filter(function(c){return c!=='attendance'&&c!=='tattendance';});
     if(r==='student'||r==='parent'){
       var skip={supervisors:1,tattendance:1,tevals:1,mgrades:1,editRequests:1,msglog:1,msgsched:1,tlate:1};
@@ -2738,7 +2738,7 @@ function sbAdapter(cl){
     }).then(function(){syncing=false;},function(e){syncing=false;throw e;});
   }
   function listen(){
-    var rr=(typeof myRole==='function')?myRole():'';
+    var rr=(typeof dataRole==='function')?dataRole():'';
     /* الطالب وولي الأمر: بلا اشتراك لحظي (Realtime) — آلاف الاتصالات المتزامنة مكلفة على الخادم؛ تكفيهم المزامنة الدورية (كل دقيقتين) وعند العودة للتبويب */
     if(rr==='student'||rr==='parent'){
       setInterval(function(){ if(!document.hidden)sync().catch(function(){}); },120000);
@@ -2890,7 +2890,7 @@ var authStore={
 };
 function sbBoot(){
   SB.on=true;
-  SB.client=window.supabase.createClient(SB_URL,SB_KEY,{auth:{storage:authStore,persistSession:true,autoRefreshToken:true}});
+  SB.client=window.supabase.createClient(SB_URL,SB_KEY,{auth:{storage:authStore,persistSession:true,autoRefreshToken:true},global:{fetch:function(a,b){return vaFetch(a,b);}}});
   S.mode='wait';
   render();
   authScreen('جارٍ التحميل…','<p class="note">لحظات…</p>');
@@ -4362,7 +4362,7 @@ ACT.delHalaqa=function(d){
 /* ============================================================
    vSup — المشرفون
    ============================================================ */
-var SUP_LEVELS=['مدير إدارة','مدير منطقة','مدير مركز'];
+var SUP_LEVELS=['مدير إدارة','مدير منطقة','مدير مركز','مختبر'];
 function vSup(){
   var canManage=isAtLeast(4);
   var q=(S.ui.suq||'').trim().toLowerCase();
@@ -4460,7 +4460,7 @@ function supForm(id){
       {k:'level',l:'المستوى',t:'select',o:levels},
       {k:'deptId',l:'الإدارة (لمدير الإدارة)',t:'select',o:[['','—']].concat(S.depts.slice().sort(byName_).map(function(d){return [d.id,d.name];}))},
       {k:'regionId',l:'المنطقة (لمدير المنطقة)',t:'select',o:[['','—']].concat(S.regions.slice().sort(byName_).map(function(r){return [r.id,r.name];}))},
-      {k:'centerId',l:'المركز (لمدير المركز)',t:'select',o:[['','—']].concat(S.centers.slice().sort(byName_).map(function(c){return [c.id,c.name];}))},
+      {k:'centerId',l:'المركز (لمدير المركز أو المختبر)',t:'select',o:[['','—']].concat(S.centers.slice().sort(byName_).map(function(c){return [c.id,c.name];}))},
       {k:'halaqaId',l:'تدريس حلقة (يعمل كمعلم)',t:'select',o:[['','— بدون —']].concat(S.halaqat.slice().sort(byName_).map(function(h){return [h.id,h.name];})),hint:'يُربط المشرف بحلقة فيصبح معلمها ويسجّل الحصص.'},
       {k:'status',l:'الحالة',t:'select',o:['نشط','موقوف']},
       {k:'notes',l:'ملاحظات',t:'textarea',full:1}
@@ -5430,7 +5430,7 @@ var IMP_DEFS={
         notes:String(r.notes||'').trim()
       };
       if(!x.name)return{err:'الاسم مفقود'};
-      if(['مدير إدارة','مدير منطقة','مدير مركز','مشرف مركز','مشرف منطقة'].indexOf(x.level)<0)return{err:'المستوى غير صحيح'};
+      if(['مدير إدارة','مدير منطقة','مدير مركز','مشرف مركز','مشرف منطقة','مختبر'].indexOf(x.level)<0)return{err:'المستوى غير صحيح'};
       return{ok:x};
     }
   }
@@ -9295,7 +9295,7 @@ function computeNotifs(){
     }
   }
   // تحديد المُقروء
-  S.notifications.filter(function(n){ return n.date === today0; }).forEach(function(n){
+  S.notifications.filter(function(n){ return !!n.readAt; }).forEach(function(n){   /* كان يُحتسب «مقروءاً» ليوم القراءة فقط فتعود إشعارات ذات معرّف ثابت غير مقروءة في اليوم التالي */
     out.forEach(function(it){
       if(it.id === n.id) it.read = true;
     });
@@ -9612,10 +9612,12 @@ ACT.toggleUserActive=function(d){
 function sbUsersCard(){
   var me = SB.user || {};
   var users = visibleUsers();
+  if(typeof vaFilterUsers==='function') users = vaFilterUsers(users);
   var pending = users.filter(function(u){return u.role==='pending';}).length;
   var h = '<div class="card"><h2>المستخدمون'+(pending?' <span class="pill warn">'+pending+' بانتظار</span>':'')+'</h2>'+
     '<p class="note">«عرض فقط» يقرأ. «معلم» يضيف طلاباً ويسجّل حصصه. «مشرف» يدير الكتب والحصص. «مدير منطقة» يدير مناطق. «مدير عام» كل شيء.</p>'
   if(myLevel()>=3) h += '<div class="btns" style="margin:8px 0"><button type="button" class="btn" data-act="credBulk">إصدار كلمات جديدة للحسابات ذات كلمة المرور المبدئية</button></div>';
+  if(typeof vaSearchBox==='function') h += vaSearchBox();
   if(!users.length){
     h += '<p class="note">لا يوجد مستخدمون بعد.</p>';
   } else {
@@ -9630,7 +9632,7 @@ function sbUsersCard(){
       {h:'الحالة', f:function(u){return u.disabled?'<span class="pill warn">معطّل</span>':'<span class="pill">فعّال</span>';}},
       {h:'', a:1, f:function(u){
         if(u.id===me.id) return '';
-        return '<button type="button" class="btn" data-act="setUserPw" data-id="'+esc(u.id)+'">كلمة مرور جديدة</button> '+
+        return (typeof vaBtns==='function'?vaBtns(u):'')+' <button type="button" class="btn" data-act="setUserPw" data-id="'+esc(u.id)+'">كلمة مرور جديدة</button> '+
           '<button type="button" class="btn" data-act="toggleUserActive" data-id="'+esc(u.id)+'">'+(u.disabled?'تفعيل':'تعطيل')+'</button>';
       }}
     ], users);
@@ -12821,7 +12823,7 @@ ACT.tExamNew=function(d){
     var ps=[Data.put('exams',uid(),doc)];
     (S.exams||[]).filter(function(e){return e.src==='teacher'&&e.studentId===x.studentId&&e.subjKey===x.subjKey&&e.status==='redo'&&!e.retaken;})
       .forEach(function(e){ ps.push(Data.put('exams',e.id,Object.assign({},e,{retaken:true}))); });
-    return Promise.all(ps).then(function(){ toast(cand?'العلامة فوق 85 — رُشّح الطالب لاختبار المشرف.':'حُفظ الاختبار.'); });
+    return Promise.all(ps).then(function(){ toast(cand?'العلامة فوق 85 — رُشّح الطالب لاختبار '+exWho(x.studentId,tid)+'.':'حُفظ الاختبار.'); });
   }});
 };
 VIEWS.nomExams=function(){
@@ -13092,7 +13094,7 @@ function ed_nomCert(exam,nom){
   var id=old?old.id:'qn_'+exam.id,cn=old?old.certNo:nextCert();
   var doc=Object.assign({},old||{},{kind:ED_QEXAM,recipientType:'student',recipientId:exam.studentId,date:nom.date||today(),certNo:cn,
     examKey:key,subject:nom.info||exam.subject||'',examType:'ترشيحي',score:nom.score,max:100,pct:Math.round(nom.score),auto:true,
-    signer:nom.byName||'',signerRole:'المشرف'});
+    signer:nom.byName||'',signerRole:(exIsMe()?'المختبر':'المشرف')});
   return Data.put('certificates',id,doc);
 }
 
@@ -17497,12 +17499,17 @@ function pushChime(){
 function pushLangTr(){try{return localStorage.getItem('lang')==='tr';}catch(e){return false;}}
 function pushTr(x){return (pushLangTr()&&window.__i18n&&x)?window.__i18n.tr(String(x)):x;}
 function pushShow(title,body,tag,url){
-  if(pushPerm()!=='granted')return;
+  /* يُرجع وعداً: true إن ظهر الإشعار فعلاً. لا ينتظر عامل الخدمة أكثر من 3 ثوانٍ ثم يجرّب Notification مباشرة */
+  if(pushPerm()!=='granted')return Promise.resolve(false);
   title=pushTr(title); body=pushTr(body);
   var o={body:body||'',tag:tag||('n'+Date.now()),icon:'icon-192.png',badge:'icon-192.png',dir:'rtl',lang:'ar',vibrate:[200,100,200,100,400],renotify:true,data:{url:url||''}};
-  if(navigator.serviceWorker&&navigator.serviceWorker.ready){
-    navigator.serviceWorker.ready.then(function(r){r.showNotification(title,o);}).catch(function(){try{new Notification(title,o);}catch(e){}});
-  } else { try{new Notification(title,o);}catch(e){} }
+  var direct=function(){try{new Notification(title,o);return true;}catch(e){return false;}};
+  if(!(navigator.serviceWorker&&navigator.serviceWorker.ready))return Promise.resolve(direct());
+  var timeout=new Promise(function(res){setTimeout(function(){res(null);},3000);});
+  return Promise.race([navigator.serviceWorker.ready,timeout]).then(function(r){
+    if(!r||!r.showNotification)return direct();
+    return r.showNotification(title,o).then(function(){return true;},function(){return direct();});
+  },function(){return direct();});
 }
 function pushBadge(n){
   try{ if(navigator.setAppBadge){ if(n>0)navigator.setAppBadge(n); else navigator.clearAppBadge(); } }catch(e){}
@@ -17583,24 +17590,30 @@ function pushCard(){
 /* ---------- مراقب الإشعارات الجديدة ---------- */
 function pushSeenKey(){return 'pushSeen:'+(SB.user?SB.user.id:'local');}
 function pushWatch(){
+  if(typeof vaReal==='function'&&vaReal())return;   /* أثناء «الدخول كحساب» لا إشعارات نظام ولا تسجيل مُشاهَدة */
   try{
     var list=computeNotifs().filter(function(n){return !n.read;}), key=pushSeenKey(), seen, first=false;
     try{ var raw=localStorage.getItem(key); if(raw===null)first=true; seen=raw?JSON.parse(raw):[]; }catch(e){seen=[];first=true;}
     pushBadge(list.length);
     var fresh=list.filter(function(n){return seen.indexOf(n.id)<0;});
     if(!fresh.length)return;
-    try{ localStorage.setItem(key,JSON.stringify(seen.concat(fresh.map(function(n){return n.id;})).slice(-400))); }catch(e){}
-    if(first)return;                                   // أول تشغيل: لا نُغرق المستخدم بالقديم
+    var remember=function(){ try{ localStorage.setItem(key,JSON.stringify(seen.concat(fresh.map(function(n){return n.id;})).slice(-400))); }catch(e){} };
+    if(first){ remember(); return; }                    // أول تشغيل: لا نُغرق المستخدم بالقديم
     var t=fresh.length===1?fresh[0].title:(pushLangTr()?(fresh.length+' yeni bildirim'):('لديك '+fresh.length+' إشعارات جديدة'));
     var b=fresh.length===1?(fresh[0].desc||''):fresh.slice(0,3).map(function(n){return n.title;}).join(' · ');
-    pushChime();
-    if(document.hidden)pushShow(t,b,'watch',''); else toast('🔔 '+t);
+    /* «غير ظاهر» = التبويب مخفي أو النافذة بلا تركيز (كان يُعدّ ظاهراً فيُكتفى بتنبيه داخلي ولا يصل إشعار النظام) */
+    var away=document.hidden||(document.hasFocus&&!document.hasFocus());
+    if(away&&pushPerm()==='granted'){
+      /* لا نسجّله «مُشاهَداً» إلا بعد أن يظهر فعلاً؛ وإن فشل أعدنا المحاولة في الدورة التالية */
+      pushShow(t,b,'watch-'+fresh[0].id,'').then(function(ok){ if(ok){ remember(); pushChime(); } });
+    } else { remember(); pushChime(); if(away) return; toast('🔔 '+t); }
   }catch(e){}
 }
 var _origRender_p24=render;
 render=function(){ _origRender_p24.apply(this,arguments); setTimeout(pushWatch,0); };
-setInterval(pushWatch,60000);
-document.addEventListener('visibilitychange',function(){ if(!document.hidden)pushWatch(); });
+setInterval(pushWatch,30000);
+document.addEventListener('visibilitychange',function(){ pushWatch(); });
+['focus','pageshow','online'].forEach(function(ev){ window.addEventListener(ev,function(){ setTimeout(pushWatch,300); }); });
 /* رسائل من عامل الخدمة: وصل Push (نغمة) أو نقر على إشعار (انتقال) */
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',function(ev){
   var m=ev.data||{};
@@ -19206,7 +19219,7 @@ ACT.devBtnAllReset = function(){
    • يعرف كل قواعد التطبيق وتفاصيله، لكنها محفوظة في الخادم فقط (جدول dev_kb + دالة dev_ai_kb() لا يقرؤها إلا role=admin) ولا تُضمَّن في index.html؛ تُولَّد من ملف المعرفة في deploy بـ gen_ai_knowledge.py.
    • إن احتاج الطلب تغيير كود التطبيق كتب مهمة جاهزة لـ Claude Code (حقل code).
    • إن احتاج الطلب تغييراً في قاعدة البيانات يكتب لك SQL جاهزاً تنسخه وتشغّله بنفسك في Supabase ← SQL Editor (لا يُنفَّذ من التطبيق).
-   • الاتصال عبر دالة Supabase «dev-assistant» (مفتاح الذكاء الصنعي على الخادم فقط، ومقصورة على حساب المبرمج). الإعداد: deploy/DEV_AI_SETUP_ar.md
+   • الاتصال عبر دالة Supabase «dev-assistant» (مفتاح الذكاء الصنعي على الخادم فقط، ومقصورة على حساب المبرمج). الإعداد: deploy/docs/DEV_AI_SETUP_ar.md
    • يُرسل للمساعد: إعدادات المبرمج الحالية + كتالوج النوافذ والأقسام وأسماء الإجراءات. لا تُرسل أي بيانات طلاب أو معلمين.
    ============================================================ */
 var AI = {busy:false};
@@ -19422,7 +19435,7 @@ ACT.aiSend = function(){
   while(msgs.length && msgs[0].role!=='user') msgs.shift();
   cl.functions.invoke('dev-assistant', {body:{messages:msgs, context:aiContext()}}).then(function(r){
     AI.busy = false;
-    if(r.error){ aiErrText(r.error, function(t){ chat.push({r:'a', t:(/not found|404|failed to send|FunctionsFetch|Failed to fetch/i.test(t) ? 'الإرسال التلقائي غير مفعّل لأن دالة dev-assistant غير منشورة على Supabase (أو لا يوجد مفتاح API).\n✅ استعمل الطريقة المجانية: اضغط «1) نسخ الطلب» ثم الصق الرد في الصندوق أدناه.' : 'تعذّر الاتصال بالمساعد: '+t+'\n(تأكد من نشر الدالة وضبط المفتاح: deploy/DEV_AI_SETUP_ar.md)'), err:1}); render(); }); return; }
+    if(r.error){ aiErrText(r.error, function(t){ chat.push({r:'a', t:(/not found|404|failed to send|FunctionsFetch|Failed to fetch/i.test(t) ? 'الإرسال التلقائي غير مفعّل لأن دالة dev-assistant غير منشورة على Supabase (أو لا يوجد مفتاح API).\n✅ استعمل الطريقة المجانية: اضغط «1) نسخ الطلب» ثم الصق الرد في الصندوق أدناه.' : 'تعذّر الاتصال بالمساعد: '+t+'\n(تأكد من نشر الدالة وضبط المفتاح: deploy/docs/DEV_AI_SETUP_ar.md)'), err:1}); render(); }); return; }
     aiPushReply(r.data || {}); render();
   }, function(e){ AI.busy = false; chat.push({r:'a', t:'تعذّر الاتصال بالمساعد: '+((e&&e.message)||e), err:1}); render(); });
 };
@@ -19526,7 +19539,7 @@ function devAiCard(){
     '<textarea id="aipaste" rows="4" style="width:100%;margin-top:8px" placeholder="الصق هنا رد Claude كاملاً">'+esc(S.ui.aiPasteDraft||'')+'</textarea>'+
     '<div class="btns" style="margin-top:6px"><button type="button" class="btn pri" data-act="aiPasteApply">2) تحليل الرد</button></div></div>'+
     '<details style="margin:8px 0"><summary style="cursor:pointer" class="note">⚙ الإرسال التلقائي (اختياري — يحتاج نشر دالة Supabase ومفتاح API مدفوع)</summary>'+
-    '<p class="note">إن نشرتَ الدالة حسب deploy/DEV_AI_SETUP_ar.md فسيصلك الرد مباشرة دون نسخ ولصق.</p>'+
+    '<p class="note">إن نشرتَ الدالة حسب deploy/docs/DEV_AI_SETUP_ar.md فسيصلك الرد مباشرة دون نسخ ولصق.</p>'+
     '<button type="button" class="btn" data-act="aiSend"'+(AI.busy?' disabled':'')+'>إرسال تلقائي</button></details>';
   chat.forEach(function(m, i){
     if(m.r==='u'){ h += '<div style="margin:10px 0;display:flex;justify-content:flex-start"><div style="background:var(--accent-soft,#E1F5F3);border-radius:14px;padding:9px 13px;max-width:90%;white-space:pre-wrap">'+esc(m.t)+'</div></div>'; return; }
@@ -19960,6 +19973,214 @@ document.addEventListener('submit', function(ev){
   devReplace(d).then(function(){ DEV_SIG = null; toast('حُفظت درجات المساعد'); render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
 });
 /* ============================================================
+   31_examiner.js — «المختبر» (اختبارات الترشيح لكل مركز)
+   • المختبر = سجل في «المشرفون» بمستوى «مختبر» مربوط بمركز (يضيفه مدير المنطقة فما فوق). حسابه في قاعدة البيانات بدور cs (نطاق مركزه)،
+     وتقتصر واجهته على الاختبارات الترشيحية والإشعارات والإعدادات. (فصل صلاحياته في الخادم أكثر: انظر deploy/37_examiner.sql)
+   • المسار: المعلم يختبر الطالب (فوق 85 ← مرشَّح) ← يصل إشعار «يجب اختبار هذا الطالب» إلى مختبري ذلك المركز فقط؛
+     فإن لم يكن في المركز مختبر وصل إلى مشرف المركز (ولا يصله شيء إن وُجد مختبر). ← يختبره المختبر: أقل من 80 إعادة (تصل ملاحظاته للمعلم)،
+     وإلا ناجح وتُنشأ له شهادة تلقائياً (ed_nomCert).
+   • من يستطيع إجراء الاختبار: مختبر المركز؛ أو مشرف المركز إن لم يوجد مختبر؛ أو مدير منطقة فما فوق (تجاوز).
+   ============================================================ */
+var EX_LEVEL = 'مختبر';
+var EX_NAV = ['dash','nomExams','notifs','set'];
+var _exMemo = {k:null, v:null};
+function exSelfSup(){
+  if(S.mode==='local' || myRole()!=='cs') return null;
+  var em = String((SB.user && SB.user.email) || (S.profile && S.profile.email) || ''), mm = /^u-(\d+)@/.exec(em);
+  if(!mm) return null;
+  var list = ALL('supervisors') || [], k = em + '|' + list.length;
+  if(_exMemo.k === k) return _exMemo.v;
+  var no = num(mm[1]);
+  var sp = list.filter(function(x){ return num(String(x.self_no||'').replace(/\D/g,'')) === no; })[0] || null;
+  _exMemo = {k:k, v:(sp && supLevelNorm(sp.level)===EX_LEVEL) ? sp : null};
+  return _exMemo.v;
+}
+function exIsMe(){ return !!exSelfSup(); }
+function exMyCenter(){ var sp = exSelfSup(); return (sp && sp.centerId) || (S.me && S.me.centerId) || ''; }
+function exActive(x){ return supLevelNorm(x.level)===EX_LEVEL && x.status!=='موقوف'; }
+function exExaminersOf(cid){ return cid ? (ALL('supervisors')||[]).filter(function(x){ return x.centerId===cid && exActive(x); }) : []; }
+function exCenterOf(e){
+  var t = e && D.tMap[e.teacherId]; if(t && t.centerId) return t.centerId;
+  var en = (S.enrollments||[]).filter(function(x){ return x.studentId===(e&&e.studentId); })[0];
+  if(en){ var h = en.halaqaId && find('halaqat', en.halaqaId); return (h && h.centerId) || en.centerId || ''; }
+  return '';
+}
+/* من يختبر طلاب هذا المركز: «المختبر» إن وُجد وإلا «المشرف» */
+function exWho(studentId, teacherId){
+  var cid = exCenterOf({studentId:studentId, teacherId:teacherId});
+  return exExaminersOf(cid).length ? 'المختبر' : 'المشرف';
+}
+function exCanTest(e){
+  if(myLevel() < 3) return false;
+  var cid = exCenterOf(e);
+  if(exIsMe()) return !!cid && cid === exMyCenter();
+  if(myLevel() >= 4) return true;
+  return !exExaminersOf(cid).length;
+}
+function exNotifyMe(e){
+  var cid = exCenterOf(e); if(!cid) return false;
+  if(exIsMe()) return cid === exMyCenter();
+  if(myRole()==='cs') return !exExaminersOf(cid).length && (!(S.me && S.me.centerId) || S.me.centerId === cid);
+  return false;
+}
+
+/* ---------- الواجهة: المختبر يرى أقسامه فقط ---------- */
+var _ex_na = navAllowed;
+navAllowed = function(v){ if(exIsMe()) return EX_NAV.indexOf(v) >= 0; return _ex_na.apply(this, arguments); };
+var _ex_ea = ed_allowed;
+ed_allowed = function(v){ if(exIsMe()) return EX_NAV.indexOf(v) >= 0; return _ex_ea.apply(this, arguments); };
+var _ex_ra = myRoleAr;
+myRoleAr = function(){ return exIsMe() ? 'مختبر' : _ex_ra.apply(this, arguments); };
+var _ex_dash = VIEWS.dash;
+VIEWS.dash = function(){ return exIsMe() ? VIEWS.nomExams() : _ex_dash.apply(this, arguments); };
+
+/* ---------- الاختبارات الترشيحية (بدل نسخة 18) ---------- */
+VIEWS.nomExams = function(){
+  var all = (S.exams||[]).filter(function(e){ return e.src==='teacher' && (e.status==='candidate'||e.status==='passed'||e.status==='redo'); });
+  var pend = all.filter(function(e){ return e.status==='candidate'; }).sort(function(a,b){ return String(a.date)<String(b.date)?-1:1; });
+  var mineP = pend.filter(exCanTest);
+  var hist = all.filter(function(e){ return e.status!=='candidate'; }).sort(function(a,b){ return String(b.date)<String(a.date)?-1:1; }).slice(0,40);
+  var h = vh('الاختبارات الترشيحية', 'الطلاب المرشَّحون من معلميهم (علامة فوق 85) · بانتظار الاختبار '+pend.length+(exIsMe()?'':' · يجريها مختبر المركز'), '');
+  h += '<div class="card"><h2>بانتظار الاختبار</h2>'+(pend.length ? tbl([
+    {h:'الطالب', f:function(e){ var s=D.sMap[e.studentId]; return esc(s?s.name:'—'); }},
+    {h:'المعلم', f:function(e){ return esc(ed_tName2(e.teacherId)); }},
+    {h:'المختبَر', f:function(e){ return esc(ed_subjLabel(e.subjKey)); }},
+    {h:'علامة المعلم', n:1, f:function(e){ return esc(e.score); }},
+    {h:'', a:1, f:function(e){ return exCanTest(e) ? '<button type="button" class="btn sm pri" data-act="nomOpen" data-id="'+esc(e.id)+'">اختبار</button>' : '<span class="note">بانتظار مختبر المركز</span>'; }}
+  ], pend) : '<p class="note">لا يوجد مرشَّحون حالياً.</p>')+'</div>';
+  if(hist.length) h += '<div class="card"><h2>السجل</h2>'+tbl([
+    {h:'الطالب', f:function(e){ var s=D.sMap[e.studentId]; return esc(s?s.name:'—'); }},
+    {h:'المختبَر', f:function(e){ return esc((e.nom&&e.nom.info)||ed_subjLabel(e.subjKey)); }},
+    {h:'علامة المختبر', n:1, f:function(e){ return esc(e.nom?e.nom.score:'—'); }},
+    {h:'المختبِر', f:function(e){ return esc((e.nom&&e.nom.byName)||'—'); }},
+    {h:'النتيجة', f:function(e){ return e.status==='redo'?'<span class="pill warn">إعادة</span>':'<span class="pill acc">ناجح</span>'; }}
+  ], hist)+'</div>';
+  return h;
+};
+var _ex_nomOpen = ACT.nomOpen;
+ACT.nomOpen = function(d){
+  var e = (S.exams||[]).filter(function(x){ return x.id===d.id; })[0]; if(!e) return;
+  if(!exCanTest(e)){ toast('اختبار هذا الطالب من مهام مختبر المركز.'); return; }
+  return _ex_nomOpen.apply(this, arguments);
+};
+
+/* ---------- الإشعارات: إلى المختبر وحده، وإلا مشرف المركز ---------- */
+var _ex_cn = computeNotifs;
+computeNotifs = function(){
+  var out = _ex_cn.apply(this, arguments);
+  try{
+    function isRead(id){ return (S.notifications||[]).some(function(n){ return n.id===id && n.readAt; }); }
+    out = out.filter(function(n){ return String(n.id).indexOf('nomc_')!==0; });       // إلغاء بثّ نسخة 18 لكل المشرفين
+    var me = exIsMe();
+    if(me) out = [];                                                                     // المختبر: إشعارات الاختبار فقط
+    (S.exams||[]).filter(function(e){ return e.src==='teacher' && e.status==='candidate' && exNotifyMe(e); }).forEach(function(e){
+      var id = 'nomc_'+e.id, st = D.sMap[e.studentId];
+      out.unshift({id:id, kind:'ترشيح', title:'يجب اختبار هذا الطالب: '+(st?st.name:''), desc:ed_subjLabel(e.subjKey)+' · علامة المعلم '+e.score+' · المعلم '+ed_tName2(e.teacherId), link:{act:'nav', v:'nomExams'}, date:today(), read:isRead(id)});
+    });
+    if(myRole()==='teacher'){
+      var tid = myTeacherId(), wk = Date.now() - 7*864e5;
+      (S.exams||[]).filter(function(e){ return e.src==='teacher' && e.teacherId===tid && e.status==='passed' && num(e.nom&&e.nom.ts) > wk; }).forEach(function(e){
+        var id = 'nomp_'+e.id, st = D.sMap[e.studentId];
+        out.unshift({id:id, kind:'ترشيح', title:'نجح طالبك في الاختبار الترشيحي: '+(st?st.name:''), desc:ed_subjLabel(e.subjKey)+' · العلامة '+(e.nom&&e.nom.score), link:{act:'nav', v:'tExam'}, date:today(), read:isRead(id)});
+      });
+    }
+  }catch(x){ console.error('examiner notifs', x); }
+  return out;
+};
+/* ============================================================
+   32_viewas.js — «الدخول كحساب» لحساب المبرمج وحده (بلا كلمة مرور)
+   • من «الحسابات» يضغط المبرمج على حساب فيرى التطبيق كما يراه صاحبه تماماً (الدور والنطاق والقوائم والشاشات).
+   • هذا «عرض بهوية صاحب الحساب» على جلسة المبرمج: لا جلسة دخول حقيقية للحساب الآخر، ولا يُغيَّر شيء في كلمة مرور أحد.
+     البيانات تُقرأ بصلاحيات المبرمج ثم تُفلتَر في الواجهة بنطاق الحساب (applyScope) — فلا يُختبر RLS الخادم لذلك المستخدم.
+   • وضعان: «مشاهدة» (للقراءة فقط: يُحظر أي حفظ في الواجهة وعلى مستوى الشبكة) و«تجربة» (الحفظ يعمل فعلاً على البيانات الحقيقية).
+   • لا يعمل إلا إذا كان دور الجلسة الحقيقي admin؛ والدخول لا يبقى بعد إعادة تحميل الصفحة.
+   ============================================================ */
+var VA_READ_RPC = /\/rest\/v1\/rpc\/(attendance_scoped|docs_changed_since|points_many|halaqa_rank|verify_certificate|get_certificate_public|points_server_enabled|admin_users_activity|security_check_now)(\?|$)/;
+function vaReal(){ return S._vaReal || null; }
+function vaIsDev(){ var r = vaReal(); return S.mode==='shared' && !!SB.client && (r ? r.role : myRole())==='admin'; }
+function dataRole(){ var r = vaReal(); return r ? r.role : myRole(); }          // يُستعمل في طبقة جلب البيانات: تبقى بصلاحيات المبرمج
+function vaViewOnly(){ return !!(S.va && S.va.mode==='view'); }
+/* fetch المخصّص لعميل Supabase: في وضع المشاهدة يرفض أي كتابة (REST/RPC/تخزين/دوال) عدا قراءات مسمّاة */
+function vaFetch(input, init){
+  try{
+    if(vaViewOnly()){
+      var m = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+      var u = String((input && input.url) || input);
+      if(m!=='GET' && m!=='HEAD' && m!=='OPTIONS' && u.indexOf('/auth/v1/')<0 && !VA_READ_RPC.test(u)){
+        return Promise.resolve(new Response(JSON.stringify({code:'va_readonly', message:'وضع المشاهدة: الحفظ معطّل'}), {status:403, headers:{'Content-Type':'application/json'}}));
+      }
+    }
+  }catch(e){}
+  return fetch(input, init);
+}
+/* ---------- حظر الكتابة من الواجهة في وضع المشاهدة ---------- */
+var _va_canWrite = canWrite;
+canWrite = function(){ return vaViewOnly() ? false : _va_canWrite.apply(this, arguments); };
+['put','del','mergeMarks'].forEach(function(k){
+  var o = Data[k];
+  if(typeof o !== 'function') return;
+  Data[k] = function(){
+    if(vaViewOnly()){ toast('وضع المشاهدة: لا يمكن الحفظ. اختر «تجربة» من «الحسابات» إن أردت تجربة العمليات.'); return Promise.reject(new Error('view-only')); }
+    return o.apply(this, arguments);
+  };
+});
+/* لا نحفظ لقطة العمل دون اتصال ولا نُشعر النظام بإشعارات الحساب المعروض */
+var _va_snap = (typeof ed_snapSoon==='function') ? ed_snapSoon : null;
+if(_va_snap) ed_snapSoon = function(){ if(vaReal()) return; return _va_snap.apply(this, arguments); };
+
+/* ---------- الشريط العلوي الثابت ---------- */
+function vaBar(){
+  var el = document.getElementById('vaBar');
+  if(!S.va){ if(el) el.remove(); document.body.style.paddingTop=''; return; }
+  if(!el){ el = document.createElement('div'); el.id = 'vaBar'; document.body.appendChild(el); }
+  var view = S.va.mode==='view';
+  el.setAttribute('style','position:fixed;top:0;left:0;right:0;z-index:99999;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:6px 12px;font-size:14px;font-weight:700;color:#fff;background:'+(view?'#1f6f8b':'#b3541e')+';box-shadow:0 2px 8px rgba(0,0,0,.25)');
+  el.innerHTML = '<span>'+(view?'👁 وضع المشاهدة (قراءة فقط)':'🧪 وضع التجربة (الحفظ فعلي)')+' — أنت ترى التطبيق كما يراه «'+esc(S.va.name)+'» ('+esc(roleName(S.va.role))+')</span>'+
+    '<button type="button" data-act="vaExit" style="border:0;border-radius:8px;padding:4px 12px;font-weight:700;cursor:pointer">رجوع إلى حسابي</button>';
+  document.body.style.paddingTop = '44px';
+}
+ACT.vaStart = function(d){
+  if(!vaIsDev() || vaReal()) return;
+  var u = (SB.users||[]).filter(function(x){ return x.id===d.id; })[0]; if(!u || u.id===(SB.user&&SB.user.id)) return;
+  var mode = d.mode==='user' ? 'user' : 'view';
+  function go(){
+    toast('… يُفتح الحساب');
+    SB.client.from('profiles').select('*').eq('id', u.id).maybeSingle().then(function(r){
+      var p = r && r.data; if(!p){ toast('تعذّر قراءة الحساب'); return; }
+      S._vaReal = {role:S.role, profile:S.profile, user:SB.user, view:S.view};
+      S.va = {id:p.id, name:p.name||p.email||'', email:p.email||'', role:p.role||'pending', mode:mode};
+      S.profile = p; S.role = p.role || 'pending'; SB.user = Object.assign({}, S._vaReal.user, {id:p.id, email:p.email});
+      S.modals = []; try{ M.draw(); }catch(e){}
+      S.view = 'dash'; vaBar(); render(); window.scrollTo(0,0);
+    }, function(){ toast('تعذّر الاتصال'); });
+  }
+  if(mode==='user') confirmBox('تجربة كمستخدم', 'ستعمل بصلاحيات «'+(u.name||u.email)+'» وأي تغيير تجريه يُحفظ فعلاً في البيانات الحقيقية. للتصفح الآمن اختر «مشاهدة».', 'متابعة', go);
+  else go();
+};
+ACT.vaExit = function(){
+  var r = vaReal(); if(!r) return;
+  S.role = r.role; S.profile = r.profile; SB.user = r.user; S._vaReal = null; S.va = null;
+  S.modals = []; try{ M.draw(); }catch(e){}
+  S.view = 'acc'; vaBar(); render(); window.scrollTo(0,0);
+  toast('عدتَ إلى حسابك');
+};
+/* ---------- أزرار القائمة والبحث (تستدعيها sbUsersCard) ---------- */
+function vaBtns(u){
+  if(!vaIsDev() || vaReal() || !u || u.id===(SB.user&&SB.user.id)) return '';
+  return ' <button type="button" class="btn" data-act="vaStart" data-id="'+esc(u.id)+'" data-mode="view">👁 مشاهدة</button>'+
+         ' <button type="button" class="btn" data-act="vaStart" data-id="'+esc(u.id)+'" data-mode="user">🧪 تجربة</button>';
+}
+function vaSearchBox(){
+  if(!vaIsDev()) return '';
+  return '<div class="filters"><input id="vaq" type="search" '+bindAttr('vaq')+' value="'+esc(S.ui.vaq||'')+'" placeholder="ابحث بالاسم أو البريد أو الصلاحية للدخول كحساب" aria-label="بحث"></div>';
+}
+function vaFilterUsers(list){
+  if(!vaIsDev()) return list;
+  var q = String(S.ui.vaq||'').trim().toLowerCase();
+  var out = !q ? list : list.filter(function(u){ return [u.name,u.email,roleName(u.role)].some(function(x){ return String(x||'').toLowerCase().indexOf(q)>=0; }); });
+  return out.slice(0, 150);
+}
+/* ============================================================
    نهاية التطبيق
    ============================================================ */
 console.log('%c✓ حلقات أنوار الهداية — جاهز','color:#08807A;font-weight:bold;font-size:14px');
@@ -19983,6 +20204,10 @@ Object.assign(TR,{"مبرمج": "Geliştirici", "لوحة المبرمج": "Geli
 Object.assign(TR,{"حجم ومكان الأزرار": "Düğme boyutu ve konumu", "حجم كل الأزرار (1 = الحالي، 1.3 = أكبر، 0.85 = أصغر)": "Tüm düğmelerin boyutu (1 = mevcut, 1.3 = daha büyük, 0.85 = daha küçük)", "من 0.7 إلى 1.8": "0,7 ile 1,8 arası", "استدارة الزوايا (بكسل)": "Köşe yuvarlaklığı (piksel)", "0 = حادة، 20 = دائرية": "0 = keskin, 20 = yuvarlak", "المسافة بين الأزرار (بكسل)": "Düğmeler arası boşluk (piksel)", "مكان صفوف الأزرار": "Düğme sıralarının konumu", "كما هو": "Olduğu gibi", "بداية السطر": "Satır başı", "الوسط": "Orta", "نهاية السطر": "Satır sonu", "موزّعة على العرض": "Genişliğe yayılmış", "أزرار الحفظ في النوافذ والنماذج": "Pencere ve formlardaki kaydet düğmeleri", "كما هي": "Olduğu gibi", "ثابتة أسفل الشاشة أثناء التمرير": "Kaydırırken ekranın altında sabit", "زر بعينه": "Belirli bir düğme", "اسم الزر =&gt; الإجراء": "Düğme adı => işlem", "اسم الزر": "Düğme adı", "الإجراء": "İşlem", "الإجراءات: ": "İşlemler: ", " (إخفاء، صغير، كبير، أول الصف، آخر الصف، يُدفع لنهاية السطر). اسم الزر هو قيمة data-act (القائمة أدناه).": " (gizle, küçük, büyük, sıranın başı, sıranın sonu, satır sonuna it). Düğme adı data-act değeridir (liste aşağıda).", "أسماء الأزرار المتاحة": "Kullanılabilir düğme adları", "إرجاع الافتراضي": "Varsayılana dön", "حُفظ حجم ومكان الأزرار — يصل لكل الحسابات": "Düğme boyutu ve konumu kaydedildi — tüm hesaplara ulaşır", "أُرجعت الأزرار للوضع الافتراضي": "Düğmeler varsayılana döndürüldü"});
 Object.assign(TR,{"أزرار ووظائف جديدة": "Yeni düğmeler ve işlevler", "اختصارات": "Kısayollar", "القسم غير موجود": "Bölüm bulunamadı", "الإجراء غير موجود": "İşlem bulunamadı", "الرابط غير صالح": "Bağlantı geçersiz", "سطر لكل زر بصيغة: ": "Her düğme için bir satır: ", "الاسم | النوع | القيمة | المكان | الأدوار": "Ad | Tür | Değer | Konum | Roller", " فتح رابط (https:// أو mailto:)": " bağlantı aç (https:// veya mailto:)", " محادثة واتساب (القيمة رقم الهاتف بالصيغة الدولية)": " WhatsApp sohbeti (değer: uluslararası biçimde telefon numarası)", " اتصال هاتفي": " telefon araması", " صفحة نصية جديدة (القيمة: النص)": " yeni metin sayfası (değer: metin)", " فتح قسم موجود في التطبيق (القيمة: اسم القسم)": " uygulamadaki mevcut bir bölümü aç (değer: bölüm adı)", " تشغيل وظيفة موجودة في التطبيق (القيمة: اسمها)": " uygulamadaki mevcut bir işlevi çalıştır (değer: adı)", "المكان: ": "Konum: ", " القائمة الجانبية، ": " yan menü, ", " لوحة التحكم، ": " kontrol paneli, ", " الاثنان": " ikisi de", "الأدوار: ": "Roller: ", " أو قائمة مفصولة بفواصل من ": " veya virgülle ayrılmış liste: ", "واتساب الدعم | wa | 963912345678 | dash | teacher,student": "Destek WhatsApp | wa | 963912345678 | dash | teacher,student", "حُفظت الأزرار والوظائف — تصل لكل الحسابات": "Düğmeler ve işlevler kaydedildi — tüm hesaplara ulaşır", " ويمكن حصرها بأدوار: ": " ve belirli rollerle sınırlanabilir: "});
 Object.assign(TR,{"شهادة صحيحة": "Geçerli sertifika", "شهادة غير موجودة": "Sertifika bulunamadı", "لم نجد شهادة بهذا الرمز في سجلات المؤسسة.": "Bu kodla kurum kayıtlarında sertifika bulunamadı.", "إغلاق": "Kapat"});
+/* v36: المختبر */
+Object.assign(TR,{"مختبر": "Sınav görevlisi", "المختبر": "Sınav görevlisi", "مختبرو المركز": "Merkez sınav görevlileri", "المركز (لمدير المركز أو المختبر)": "Merkez (merkez müdürü veya sınav görevlisi için)", "الاختبارات الترشيحية": "Aday sınavları", "بانتظار الاختبار": "Sınav bekleyenler", "اختبار هذا الطالب من مهام مختبر المركز.": "Bu öğrencinin sınavı merkezin sınav görevlisinin işidir.", "بانتظار مختبر المركز": "Merkez sınav görevlisi bekleniyor", "اختبار": "Sınav", "السجل": "Geçmiş", "علامة المعلم": "Öğretmen notu", "علامة المختبر": "Sınav görevlisi notu", "المختبِر": "Sınav yapan", "المختبَر": "Sınav konusu", "النتيجة": "Sonuç", "إعادة": "Tekrar", "ناجح": "Başarılı", "يجب اختبار هذا الطالب: ": "Bu öğrenci sınava alınmalı: ", "يجب اختبار هذا الطالب": "Bu öğrenci sınava alınmalı", " · علامة المعلم ": " · Öğretmen notu ", " · المعلم ": " · Öğretmen ", "نجح طالبك في الاختبار الترشيحي: ": "Öğrenciniz aday sınavını geçti: ", " · العلامة ": " · Not ", "ترشيح": "Aday gösterme", "إعادة الاختبار الترشيحي": "Aday sınavı tekrarı", "الطالب": "Öğrenci", "المعلم": "Öğretmen", "لا يوجد مرشَّحون حالياً.": "Şu anda aday yok.", "لاختبار المختبر": "sınav görevlisinin sınavına", "لاختبار المشرف": "yöneticinin sınavına", "العلامة فوق 85 — رُشّح الطالب لاختبار ": "Not 85'in üzerinde — öğrenci şu sınava aday gösterildi: ", "المختبر.": "sınav görevlisi.", "المشرف.": "yönetici.", "المشرف": "Yönetici"});
+/* v38: الدخول كحساب */
+Object.assign(TR,{"👁 وضع المشاهدة (قراءة فقط)": "👁 Görüntüleme modu (salt okunur)", "🧪 وضع التجربة (الحفظ فعلي)": "🧪 Deneme modu (kayıt gerçektir)", "رجوع إلى حسابي": "Hesabıma dön", " — أنت ترى التطبيق كما يراه «": " — Uygulamayı şu kişinin gördüğü gibi görüyorsunuz: «", "👁 مشاهدة": "👁 Görüntüle", "🧪 تجربة": "🧪 Dene", "ابحث بالاسم أو البريد أو الصلاحية للدخول كحساب": "Hesap olarak girmek için ad, e-posta veya yetkiye göre arayın", "تعذّر قراءة الحساب": "Hesap okunamadı", "… يُفتح الحساب": "… Hesap açılıyor", "عدتَ إلى حسابك": "Hesabınıza döndünüz", "وضع المشاهدة: لا يمكن الحفظ. اختر «تجربة» من «الحسابات» إن أردت تجربة العمليات.": "Görüntüleme modu: kayıt yapılamaz. İşlemleri denemek için «Hesaplar»dan «Dene»yi seçin.", "تجربة كمستخدم": "Kullanıcı olarak deneme", "متابعة": "Devam"});
 var AL=/[\u0600-\u06FF]/, EX=Object.create(null), BK=Object.create(null);
 Object.keys(TR).forEach(function(k){ EX[k]=TR[k];
   if(k.length>=3){ var m=/[\u0600-\u06FF]+/.exec(k); if(m){ (BK[m[0]]=BK[m[0]]||[]).push({k:k,o:m.index}); } } });
