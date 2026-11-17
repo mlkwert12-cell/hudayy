@@ -410,7 +410,7 @@ body.is-teacher [data-act^="export"]{display:none!important}
 .til-ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .til-prog{height:10px;background:var(--accent-soft);border-radius:8px;margin-top:10px;cursor:pointer;overflow:hidden;direction:rtl}
 .til-prog i{display:block;height:100%;width:0;background:var(--accent);border-radius:8px}
-.til-page{position:relative;max-height:60vh;overflow:auto;border:1px solid var(--line);background:var(--surface-2);border-radius:14px;padding:16px 18px;text-align:justify;font-family:'Amiri Quran','Amiri',serif;font-size:26px;line-height:2.5;scroll-behavior:smooth}
+.til-page{position:relative;max-height:60vh;overflow:auto;border:1px solid var(--line);background:var(--surface-2);border-radius:14px;padding:16px 18px;text-align:justify;font-family:var(--f-quran,'Amiri Quran'),'Amiri',serif;font-size:26px;line-height:2.5;scroll-behavior:smooth}
 .til-ay{cursor:pointer;padding:2px 3px;border-radius:8px;transition:background .2s}
 .til-ay:hover{background:var(--accent-soft)}
 .til-ay.til-on{background:var(--accent-soft);box-shadow:0 0 0 2px var(--accent)}
@@ -468,10 +468,10 @@ body.is-teacher [data-act^="export"]{display:none!important}
 .rp-foot{font-size:12px;color:var(--ink-2);text-align:center}
 .cert{background:#FFFFFF;color:#12222A;border:4px double #08807A;outline:1px solid #B5760E;outline-offset:-12px;
   border-radius:6px;padding:48px 130px;text-align:center;width:100%;max-width:1123px;aspect-ratio:297/210;box-sizing:border-box;justify-content:center;position:relative;margin:0 auto;
-  font-family:'IBM Plex Sans Arabic',system-ui,'Segoe UI',Tahoma,sans-serif;display:flex;flex-direction:column;gap:10px}
-.cert .c-org{font-family:'Reem Kufi','IBM Plex Sans Arabic',serif;font-size:18px;color:#08807A}
-.cert .c-t{font-family:'Reem Kufi','IBM Plex Sans Arabic',serif;font-size:34px;margin:4px 0;color:#12222A;line-height:1.3}
-.cert .c-n{font-family:'Reem Kufi','IBM Plex Sans Arabic',serif;font-size:30px;color:#B5760E;
+  font-family:var(--f-body,'IBM Plex Sans Arabic'),system-ui,'Segoe UI',Tahoma,sans-serif;display:flex;flex-direction:column;gap:10px}
+.cert .c-org{font-family:var(--f-display,'Reem Kufi'),'IBM Plex Sans Arabic',serif;font-size:18px;color:#08807A}
+.cert .c-t{font-family:var(--f-display,'Reem Kufi'),'IBM Plex Sans Arabic',serif;font-size:34px;margin:4px 0;color:#12222A;line-height:1.3}
+.cert .c-n{font-family:var(--f-display,'Reem Kufi'),'IBM Plex Sans Arabic',serif;font-size:30px;color:#B5760E;
   border-bottom:1px solid #D6E0DE;padding:4px 20px;align-self:center;line-height:1.4}
 .cert p{margin:0;font-size:16px;line-height:1.9;color:#12222A}
 .cert .c-logo{position:absolute;width:96px;height:96px;object-fit:contain}
@@ -7879,7 +7879,8 @@ function standalone0(title, body, page){
     '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>' + esc(title) + '</title>' +
     '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600&family=Reem+Kufi:wght@500;700&family=Amiri+Quran&display=swap">' +
-    '<style>' + rpcss + 'body{padding:20px;background:#fff;color:#12222A;font-family:"IBM Plex Sans Arabic",sans-serif}' + (page==='a4p' ? '@page{size:A4 portrait;margin:12mm}@media print{body{padding:0}.rp{max-width:none}}' : page==='cert' ? '@page{size:A4 landscape;margin:0}@media print{body{padding:0}.cert{width:297mm;height:209.5mm;max-width:none;border-radius:0;margin:0;aspect-ratio:auto}html,body{margin:0;padding:0;width:297mm;max-height:209.5mm;overflow:hidden}}' : '@page{margin:14mm}@media print{body{padding:0}}') + '</style>' +
+    (function(){ try{ var h = devFontsHref(devFontsOf((DV().brand)||{})); return h ? '<link rel="stylesheet" href="'+h+'">' : ''; }catch(e){ return ''; } })() +
+    '<style>' + (function(){ try{ var v = devFontVarsCss(DV().brand||{}); return v ? ':root{'+v+'}' : ''; }catch(e){ return ''; } })() + rpcss + 'body{padding:20px;background:#fff;color:#12222A;font-family:var(--f-body,"IBM Plex Sans Arabic"),sans-serif}' + (page==='a4p' ? '@page{size:A4 portrait;margin:12mm}@media print{body{padding:0}.rp{max-width:none}}' : page==='cert' ? '@page{size:A4 landscape;margin:0}@media print{body{padding:0}.cert{width:297mm;height:209.5mm;max-width:none;border-radius:0;margin:0;aspect-ratio:auto}html,body{margin:0;padding:0;width:297mm;max-height:209.5mm;overflow:hidden}}' : '@page{margin:14mm}@media print{body{padding:0}}') + '</style>' +
     '</head><body>' + body + '</body></html>';
 }
 /* ============================================================
@@ -17839,10 +17840,63 @@ function devThemeCss(brand, layout){
   if(ba){ L += '--bad:'+ba+';--bad-soft:'+devMix(ba,'#FFFFFF',.88)+';'; D += '--bad:'+devMix(ba,'#FFFFFF',.3)+';--bad-soft:'+devMix(ba,'#000000',.7)+';'; }
   var lg = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(String(brand.logo||'')) ? brand.logo : '';
   if(lg){ var u='url("'+lg+'")'; L += '--logo-img:'+u+';--wm-img:'+u+';'; D += '--logo-img:'+u+';--wm-img:'+u+';'; }
+  L += devFontVarsCss(brand);
   var ex = devLayoutCss(layout);
   if(!L && !D && !ex) return '';
   return (L||D ? ':root{'+L+'}\n:root[data-theme="dark"]{'+D+'}' : '') + (ex ? '\n'+ex : '');
 }
+/* ---------- الخطوط (Google Fonts العربية) ---------- */
+/* [الاسم, الوصف, 1 = وزن واحد فقط] */
+var DEV_FONTS = [
+  ['IBM Plex Sans Arabic','عصري هادئ (الافتراضي للنص)'],['Reem Kufi','كوفي للعناوين (الافتراضي للعناوين)'],['Amiri Quran','مصحف (الافتراضي لنص القرآن)',1],
+  ['Cairo','عصري واضح'],['Tajawal','عصري خفيف'],['Almarai','مدوّر ناعم'],['Noto Kufi Arabic','كوفي حديث'],['Noto Sans Arabic','سان سيرف محايد'],
+  ['Noto Naskh Arabic','نسخ للقراءة الطويلة'],['Amiri','نسخ تراثي'],['Scheherazade New','نسخ مصحفي'],['Lateef','نسخ مفتوح'],['Harmattan','نسخ مدوّر'],
+  ['El Messiri','عناوين أنيقة'],['Changa','عريض حديث'],['Lalezar','عناوين ثقيلة',1],['Markazi Text','نسخ كتابي'],['Mada','واضح للشاشات'],
+  ['Katibeh','كتابة يدوية',1],['Jomhuria','عناوين مكثّفة',1],['Rakkas','عناوين زخرفية',1],['Lemonada','مرح'],['Baloo Bhaijaan 2','مدوّر مرح'],
+  ['Readex Pro','قراءة مريحة'],['Vazirmatn','حديث نظيف'],['Aref Ruqaa','رقعة'],['Aref Ruqaa Ink','رقعة بحبر'],['Mirza','تعليق'],['Rubik','مربّع الزوايا'],
+  ['Kufam','كوفي عريض'],['Blaka','عناوين عريضة',1],['Gulzar','نستعليق',1],['Alexandria','عصري'],['Marhey','مرح مدوّر'],['Qahiri','فني',1],
+  ['Ruwudu','نسخ قوي'],['Reem Kufi Fun','كوفي مرح'],['Reem Kufi Ink','كوفي بحبر',1],['Zain','عصري ثقيل'],['Vibes','زخرفي',1],
+  ['Cairo Play','القاهرة المرح'],['Playpen Sans Arabic','خط يد مرح'],['Handjet','بكسلي']
+];
+var DEV_FONT_ROLES = [
+  ['body','خط النصوص والجداول والأزرار','IBM Plex Sans Arabic',"system-ui,'Segoe UI',Tahoma,sans-serif"],
+  ['display','خط العناوين والأرقام الكبيرة','Reem Kufi',"'IBM Plex Sans Arabic',system-ui,sans-serif"],
+  ['quran','خط نص القرآن (مكتبة التلاوة)','Amiri Quran',"'Amiri',serif"]
+];
+function devFontOk(n){ n = String(n||'').trim(); return /^[A-Za-z][A-Za-z0-9 ]{1,39}$/.test(n) ? n : ''; }
+function devFontsOf(brand){
+  var f = (brand && brand.fonts) || {}, o = {};
+  DEV_FONT_ROLES.forEach(function(r){ var n = devFontOk(f[r[0]]); if(n && n !== r[2]) o[r[0]] = n; });
+  return o;
+}
+function devFontSingle(n){ var e = DEV_FONTS.filter(function(x){return x[0]===n;})[0]; return e ? !!e[2] : true; }
+function devFontsHref(fonts){
+  var names = [], fm = [];
+  Object.keys(fonts||{}).forEach(function(k){ var n = fonts[k]; if(n && names.indexOf(n)<0) names.push(n); });
+  names.forEach(function(n){
+    var known = DEV_FONTS.filter(function(x){return x[0]===n;})[0];
+    fm.push('family='+n.replace(/ /g,'+')+((known && !known[2]) ? ':wght@400;700' : ''));
+  });
+  return fm.length ? 'https://fonts.googleapis.com/css2?'+fm.join('&')+'&display=swap' : '';
+}
+function devFontVarsCss(brand){
+  var f = devFontsOf(brand), o = '';
+  DEV_FONT_ROLES.forEach(function(r){
+    if(!f[r[0]]) return;
+    if(r[0]==='body') o += "--f-body:'"+f.body+"',"+r[3]+";";
+    else if(r[0]==='display') o += "--f-display:'"+f.display+"',"+(f.body?"'"+f.body+"'":"'IBM Plex Sans Arabic'")+",system-ui,sans-serif;";
+    else o += "--f-quran:'"+f.quran+"',"+r[3]+";";
+  });
+  return o;
+}
+function devFontsLink(href){
+  var el = document.getElementById('devfonts');
+  if(!href){ if(el) el.remove(); return; }
+  if(!el){ el = document.createElement('link'); el.id = 'devfonts'; el.rel = 'stylesheet'; document.head.appendChild(el); }
+  if(el.getAttribute('href') !== href) el.setAttribute('href', href);
+}
+try{ var _f0 = localStorage.getItem('devFontsHref'); if(_f0 && /^https:\/\/fonts\.googleapis\.com\//.test(_f0)) devFontsLink(_f0); }catch(e){}
+
 /* ---------- حجم ومكان الأزرار ---------- */
 var DEV_ROLES = ['teacher','cs','rm','am','gm','admin','student','parent'];
 var DEV_ALIGN = {start:'flex-start', center:'center', end:'flex-end', between:'space-between'};
@@ -17942,6 +17996,8 @@ function devSync(){
     DEV_SIG = sig;
     var css = devThemeCss(d.brand, d.layout);
     devInjectCss(css);
+    var fh = devFontsHref(devFontsOf(d.brand)); devFontsLink(fh);
+    try{ if(fh) localStorage.setItem('devFontsHref', fh); else localStorage.removeItem('devFontsHref'); }catch(e){}
     try{ if(css) localStorage.setItem('devThemeCss', css); else localStorage.removeItem('devThemeCss'); }catch(e){}
     var r = d.rules || {};
     REC_STREAK = (num(r.recStreak) >= 2) ? Math.round(num(r.recStreak)) : 3;
@@ -18029,6 +18085,15 @@ function devBrandCard(){
       return '<div class="fld"><label>'+x[1]+'</label><input type="color" name="c_'+x[0]+'" value="'+esc(devHex(c[x[0]])||x[2])+'"></div>';
     }).join('')+
     '</div><p class="note" style="margin-top:8px">اللون الأساسي يولّد تلقائياً ألوان الوضع الليلي والقائمة إن لم تحدّدها يدوياً. الألوان الافتراضية لا تُحفظ.</p>'+
+    '</div><h3 style="margin:14px 0 8px">الخطوط</h3><p class="note">اختر من القائمة أو اكتب اسم أي خط من fonts.google.com (يدعم العربية). اتركه فارغاً للخط الأصلي. يصل لكل الحسابات.</p>'+
+    '<datalist id="devfontlist">'+DEV_FONTS.map(function(x){ return '<option value="'+esc(x[0])+'">'+esc(x[1])+'</option>'; }).join('')+'</datalist>'+
+    '<div class="cfg" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px">'+
+    DEV_FONT_ROLES.map(function(r){
+      var cur = (b.fonts||{})[r[0]] || '';
+      return '<div class="fld"><label>'+r[1]+'</label><input name="f_'+r[0]+'" list="devfontlist" dir="ltr" autocomplete="off" placeholder="'+esc(r[2])+' (الأصلي)" value="'+esc(cur)+'">'+
+        '<div class="devfp" data-role="'+r[0]+'" style="margin-top:6px;font-size:20px;line-height:1.8'+(cur?";font-family:'"+esc(cur)+"',"+r[3]:'')+'">بسم الله الرحمن الرحيم — حلقات أنوار الهداية ١٢٣</div></div>';
+    }).join('')+
+    '</div><p class="note" style="margin-top:6px">الخطوط تُحمَّل من Google Fonts (تحتاج اتصالاً بالإنترنت؛ دون اتصال يُستعمل خط النظام مؤقتاً).</p>'+
     '<div class="mact" style="margin-top:14px"><button type="submit" class="btn pri">حفظ الهوية</button>'+
     '<button type="button" class="btn" data-act="devBrandReset">إرجاع الهوية الأصلية</button></div></form>';
   return h;
@@ -18175,7 +18240,7 @@ document.addEventListener('submit', function(ev){
     var colors = {};
     DEV_COLORS.forEach(function(x){ var v = devHex(o['c_'+x[0]]); if(v && v !== x[2]) colors[x[0]] = v; });
     var logo = (S.ui.devLogo !== undefined) ? S.ui.devLogo : ((DV().brand||{}).logo || '');
-    var brand = {}; if(Object.keys(colors).length) brand.colors = colors; if(logo){ brand.logo = logo; var ql = (S.ui.devLogoQr !== undefined) ? S.ui.devLogoQr : ((DV().brand||{}).qrLogo || ''); if(ql) brand.qrLogo = ql; }
+    var brand = {}; if(Object.keys(colors).length) brand.colors = colors; var fnt = {}; DEV_FONT_ROLES.forEach(function(r){ var n = devFontOk(o['f_'+r[0]]); if(n && n !== r[2]) fnt[r[0]] = n; }); if(Object.keys(fnt).length) brand.fonts = fnt; if(logo){ brand.logo = logo; var ql = (S.ui.devLogoQr !== undefined) ? S.ui.devLogoQr : ((DV().brand||{}).qrLogo || ''); if(ql) brand.qrLogo = ql; }
     var d2 = Object.assign({}, DV()); if(Object.keys(brand).length) d2.brand = brand; else delete d2.brand;
     var top = Object.assign({}, S.settings, {dev:d2, institution:(o.institution||'').trim()||DEV_DEFAULT_NAME}); delete top.id;
     p = Data.put('settings','main',top).then(function(){ delete S.ui.devLogo; delete S.ui.devLogoQr; toast('حُفظت الهوية — تظهر لكل الحسابات'); });
@@ -18253,6 +18318,19 @@ navAllowed = function(v){
   if(String(v).indexOf('cx_')===0){ var c = cxList().filter(function(x){return 'cx_'+x.id===v;})[0]; return !!(c && cxVisible(c)); }
   return _navAllowed_p25.apply(this, arguments);
 };
+
+/* معاينة حيّة لاختيار الخط داخل لوحة المبرمج */
+document.addEventListener('input', function(ev){
+  var t = ev.target; if(!t || !/^f_(body|display|quran)$/.test(t.name||'')) return;
+  var n = devFontOk(t.value), role = t.name.slice(2);
+  var pv = document.querySelector('.devfp[data-role="'+role+'"]'); if(!pv) return;
+  var rr = DEV_FONT_ROLES.filter(function(r){return r[0]===role;})[0];
+  if(!n){ pv.style.fontFamily = ''; return; }
+  var id = 'devfp_'+role, el = document.getElementById(id);
+  if(!el){ el = document.createElement('link'); el.id = id; el.rel = 'stylesheet'; document.head.appendChild(el); }
+  el.href = devFontsHref((function(){ var o = {}; o[role] = n; return o; })());
+  pv.style.fontFamily = "'"+n+"',"+rr[3];
+});
 /* ============================================================
    26_certificate_qr.js — باركود (QR) احترافي بشعار المؤسسة يُولَّد تلقائياً لكل شهادة
    • مولّد QR محلي (بايت، الإصدارات 1–40) — لا يحتاج إنترنت ولا مكتبة.
@@ -18495,7 +18573,11 @@ function certPubClose(){
   try{ document.documentElement.style.removeProperty('--logo-img'); }catch(e){}
   try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
 }
-window.addEventListener('message', function(e){ if(e.data==='certpubclose') certPubClose(); });
+window.addEventListener('message', function(e){
+  if(e.data!=='certpubclose') return;
+  var f = document.querySelector('#certpub iframe');          // لا يُقبل إلا من إطار الشهادة نفسه
+  if(f && e.source === f.contentWindow) certPubClose();
+});
 function certPubOverlay(inner){
   var o = document.getElementById('certpub');
   if(!o){ o = document.createElement('div'); o.id = 'certpub'; o.setAttribute('dir','rtl');
@@ -19338,7 +19420,9 @@ function aiClean(patch){
         var def = DEV_COLORS.filter(function(c){return c[0]===ck;})[0]; if(!def) return;
         var hx = devHex(v.colors[ck]); if(hx){ cs[ck] = hx; sum.push('لون «'+def[1]+'»: '+hx); }
       });
-      if(Object.keys(cs).length) out.brand = {colors:cs};
+      var fs = {};
+      DEV_FONT_ROLES.forEach(function(r){ var fv = v && v.fonts ? v.fonts[r[0]] : undefined; if(fv===undefined) return; var fn = fv===null||fv==='' ? '' : devFontOk(fv); if(fv===null||fv===''||fn){ fs[r[0]] = fn; sum.push('خط «'+r[1]+'»: '+(fn||'الأصلي')); } });
+      if(Object.keys(cs).length || Object.keys(fs).length){ out.brand = {}; if(Object.keys(cs).length) out.brand.colors = cs; if(Object.keys(fs).length) out.brand.fonts = fs; }
     } else if(k==='custom'){
       var cl = [], seen = {};
       (Array.isArray(v)?v:[]).slice(0,40).forEach(function(c, i){
@@ -19399,7 +19483,8 @@ function aiMerge(dev, c){
     } else if(k==='brand'){
       var b = Object.assign({}, d.brand); b.colors = Object.assign({}, b.colors, v.colors);
       DEV_COLORS.forEach(function(x){ if(b.colors[x[0]] && b.colors[x[0]]===x[2]) delete b.colors[x[0]]; });
-      if(!Object.keys(b.colors).length) delete b.colors; if(Object.keys(b).length) d.brand = b; else delete d.brand;
+      if(v.fonts){ b.fonts = Object.assign({}, b.fonts, v.fonts); DEV_FONT_ROLES.forEach(function(r){ if(!b.fonts[r[0]] || b.fonts[r[0]]===r[2]) delete b.fonts[r[0]]; }); }
+      if(!Object.keys(b.colors).length) delete b.colors; if(b.fonts && !Object.keys(b.fonts).length) delete b.fonts; if(Object.keys(b).length) d.brand = b; else delete d.brand;
     } else if(k==='btn'){
       var bt = Object.assign({}, d.btn); Object.keys(v).forEach(function(bk){ if(v[bk]===null) delete bt[bk]; else bt[bk] = v[bk]; });
       if(Object.keys(bt).length) d.btn = bt; else delete d.btn;
@@ -19423,7 +19508,7 @@ function aiErrText(e, cb){
   }catch(x){}
   cb((e && e.message) || 'خطأ غير معروف');
 }
-ACT.aiSend = function(){
+ACT.aiSendServer = function(){
   if(!isDev() || AI.busy) return;
   var q = document.getElementById('aiq'), text = q ? q.value.trim() : ''; if(!text){ toast('اكتب طلبك أولاً'); return; }
   S.ui.aiDraft = '';
@@ -19435,9 +19520,74 @@ ACT.aiSend = function(){
   while(msgs.length && msgs[0].role!=='user') msgs.shift();
   cl.functions.invoke('dev-assistant', {body:{messages:msgs, context:aiContext()}}).then(function(r){
     AI.busy = false;
-    if(r.error){ aiErrText(r.error, function(t){ chat.push({r:'a', t:(/not found|404|failed to send|FunctionsFetch|Failed to fetch/i.test(t) ? 'الإرسال التلقائي غير مفعّل لأن دالة dev-assistant غير منشورة على Supabase (أو لا يوجد مفتاح API).\n✅ استعمل الطريقة المجانية: اضغط «1) نسخ الطلب» ثم الصق الرد في الصندوق أدناه.' : 'تعذّر الاتصال بالمساعد: '+t+'\n(تأكد من نشر الدالة وضبط المفتاح: deploy/docs/DEV_AI_SETUP_ar.md)'), err:1}); render(); }); return; }
+    if(r.error){ aiErrText(r.error, function(t){ chat.push({r:'a', t:(/not found|404|failed to send|FunctionsFetch|Failed to fetch/i.test(t) ? 'الإرسال التلقائي غير مفعّل لأن دالة dev-assistant غير منشورة على Supabase (أو لا يوجد مفتاح API).\n✅ استعمل الطريقة المجانية: اضغط «1) نسخ الطلب» ثم الصق الرد في الصندوق أدناه.' : 'تعذّر الاتصال بالمساعد: '+t+'\n(الأسهل: أدخل مفتاح Gemini المجاني في الأعلى ليرد المساعد مباشرة دون دالة)'), err:1}); render(); }); return; }
     aiPushReply(r.data || {}); render();
   }, function(e){ AI.busy = false; chat.push({r:'a', t:'تعذّر الاتصال بالمساعد: '+((e&&e.message)||e), err:1}); render(); });
+};
+/* ---------- Gemini المجاني مباشرة: المفتاح على جهاز المبرمج فقط (localStorage) ولا يُرسل لأي خادم عدا Google ---------- */
+var AI_GEM_MODELS = ['gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.0-flash'];
+function aiKeyGet(){ if(!isDev()) return ''; try{ var k = sessionStorage.getItem('devGeminiKey'); if(k) return k; }catch(e){} try{ return localStorage.getItem('devGeminiKey') || ''; }catch(e){ return ''; } }
+function aiModelGet(){ try{ var m = localStorage.getItem('devGeminiModel'); return AI_GEM_MODELS.indexOf(m)>=0 ? m : AI_GEM_MODELS[0]; }catch(e){ return AI_GEM_MODELS[0]; } }
+function aiGeminiCall(key, system, msgs, model, tried){
+  tried = tried || [];
+  var url = 'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent';
+  var body = {
+    systemInstruction:{parts:[{text:system}]},
+    contents: msgs.map(function(m){ return {role:m.role==='assistant'?'model':'user', parts:[{text:m.content}]}; }),
+    generationConfig:{temperature:0.3, maxOutputTokens:8192, responseMimeType:'application/json'}
+  };
+  return fetch(url, {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':key}, body:JSON.stringify(body)}).then(function(r){
+    return r.json().catch(function(){ return {}; }).then(function(j){
+      if(!r.ok){
+        var em = (j && j.error && j.error.message) || ('HTTP '+r.status);
+        if(r.status===404 || (r.status===400 && /not found|not supported/i.test(em))){
+          tried.push(model);
+          var nx = AI_GEM_MODELS.filter(function(x){ return tried.indexOf(x)<0; })[0];
+          if(nx) return aiGeminiCall(key, system, msgs, nx, tried);
+        }
+        var e = new Error(r.status===429 ? 'تجاوزتَ الحد المجاني لـ Gemini الآن (حصة الدقيقة أو اليوم). انتظر قليلاً وأعد المحاولة.' :
+          (r.status===400 && /api key/i.test(em)) || r.status===403 ? 'مفتاح Gemini غير صالح أو غير مفعّل. أنشئ مفتاحاً جديداً من aistudio.google.com/apikey وأدخله مجدداً.' : 'Gemini: '+em);
+        e.status = r.status; throw e;
+      }
+      var c = j.candidates && j.candidates[0];
+      var txt = c && c.content && c.content.parts ? c.content.parts.map(function(p){ return p.text||''; }).join('') : '';
+      if(!txt){ throw new Error((j.promptFeedback && j.promptFeedback.blockReason) ? 'رفض Gemini الطلب: '+j.promptFeedback.blockReason : 'ردّ Gemini فارغاً. أعد صياغة الطلب.'); }
+      return txt;
+    });
+  });
+}
+ACT.aiKeySave = function(){
+  if(!isDev()) return;
+  var t = document.getElementById('aigkey'), v = t ? t.value.trim() : '';
+  if(!/^AIza[0-9A-Za-z_\-]{20,}$/.test(v)){ toast('المفتاح غير صحيح: يبدأ بـ AIza ويُنسخ كاملاً من aistudio.google.com/apikey'); return; }
+  var rem = document.getElementById('aigremember');
+  try{ if(rem && rem.checked){ localStorage.setItem('devGeminiKey', v); sessionStorage.removeItem('devGeminiKey'); toast('حُفظ المفتاح على هذا الجهاز ✅'); } else { sessionStorage.setItem('devGeminiKey', v); localStorage.removeItem('devGeminiKey'); toast('حُفظ المفتاح لهذه الجلسة فقط (يُمسح عند إغلاق التبويب) ✅'); } }catch(e){ toast('تعذّر الحفظ في المتصفح'); }
+  render();
+};
+ACT.aiKeyClear = function(){ if(!isDev()) return; try{ localStorage.removeItem('devGeminiKey'); }catch(e){} try{ sessionStorage.removeItem('devGeminiKey'); }catch(e){} toast('حُذف المفتاح من هذا الجهاز'); render(); };
+ACT.aiSend = function(){
+  if(!isDev() || AI.busy) return;
+  var q = document.getElementById('aiq'), text = q ? q.value.trim() : ''; if(!text){ toast('اكتب طلبك أولاً'); return; }
+  var key = aiKeyGet(), chat = aiChat(), cl = (typeof SB!=='undefined') ? SB.client : null;
+  S.ui.aiDraft = '';
+  chat.push({r:'u', t:text.slice(0,2000)});
+  if(!key){ chat.push({r:'a', t:'لأرد داخل التطبيق مجاناً أحتاج مفتاح Gemini المجاني: ادخل aistudio.google.com/apikey بحساب جوجل واضغط «Create API key» ثم الصقه في الصندوق أعلاه واضغط «حفظ المفتاح». (تستطيع أيضاً استعمال الطريقة اليدوية بالأسفل).', err:1}); render(); return; }
+  if(!cl || !cl.rpc){ chat.push({r:'a', t:'يحتاج المساعد الاتصال بـ Supabase ليقرأ معرفة التطبيق (غير متاح في الوضع المحلي التجريبي).', err:1}); render(); return; }
+  AI.busy = true; render();
+  var msgs = chat.slice(-10).filter(function(m){ return !m.err; }).map(function(m){ return {role:m.r==='u'?'user':'assistant', content:m.t}; });
+  while(msgs.length && msgs[0].role!=='user') msgs.shift();
+  var last = msgs.length-1;
+  msgs[last].content = '<context>'+JSON.stringify(aiContext())+'</context>\n\n'+msgs[last].content;
+  cl.rpc('dev_ai_kb').then(function(r){
+    var kb = r && r.data;
+    if(!r || r.error || typeof kb!=='string' || !kb) throw new Error('تعذّر جلب معرفة التطبيق: شغّل deploy/36_dev_knowledge.sql في Supabase مرة واحدة (SQL Editor).');
+    return aiGeminiCall(key, kb, msgs, aiModelGet());
+  }).then(function(txt){
+    AI.busy = false;
+    aiPushReply(aiExtractJson(txt) || {reply:txt}); render();
+  }, function(e){
+    AI.busy = false; chat.push({r:'a', t:'تعذّر الرد: '+((e&&e.message)||e), err:1}); render();
+  });
 };
 function aiPushReply(data){
   var chat = aiChat(), cn = aiClean(data.patch), has = Object.keys(cn.clean).length > 0;
@@ -19501,7 +19651,7 @@ ACT.aiPasteApply = function(){
 };
 document.addEventListener('input', function(ev){
   var id = ev.target && ev.target.id;
-  if(id==='aiq') S.ui.aiDraft = ev.target.value; else if(id==='aipaste') S.ui.aiPasteDraft = ev.target.value;
+  if(id==='aigmodel'){ try{ localStorage.setItem('devGeminiModel', ev.target.value); }catch(e){} } else if(id==='aiq') S.ui.aiDraft = ev.target.value; else if(id==='aipaste') S.ui.aiPasteDraft = ev.target.value;
 });
 ACT.aiApply = function(d){
   if(!isDev() || !canWrite()) return;
@@ -19530,17 +19680,25 @@ function devAiCard(){
     '<p class="note">اكتب ما تريد تعديله بالعربية، فيقترح المساعد تعديلاً جاهزاً ترى تفاصيله ثم تضغط «تطبيق». لا يُطبَّق شيء دون موافقتك. إن احتاج الأمر قاعدة بيانات يكتب لك SQL تنسخه وتشغّله بنفسك. <b>يُرسل له إعدادات المبرمج وأسماء النوافذ والأقسام فقط — لا بيانات طلاب ولا معلمين.</b></p>'+
     '<textarea id="aiq" rows="3" style="width:100%" placeholder="مثال: اجعل حقل تاريخ الميلاد إجبارياً عند تسجيل الطالب">'+esc(S.ui.aiDraft||'')+'</textarea>'+
     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">'+AI_CHIPS.map(function(c,i){ return '<button type="button" class="btn sm" data-act="aiChip" data-i="'+i+'">'+esc(c)+'</button>'; }).join('')+'</div>'+
-    '<div style="border:2px solid var(--accent,#12958F);border-radius:12px;padding:10px 12px;margin:8px 0"><b>🆓 الطريقة المجانية (تعمل دائماً بلا إعداد)</b>'+
+    (aiKeyGet()
+      ? '<div style="border:2px solid var(--accent,#12958F);border-radius:12px;padding:10px 12px;margin:8px 0"><b>✨ الرد داخل التطبيق (Gemini مجاني)</b><div class="note" style="margin:4px 0">المفتاح محفوظ في هذا المتصفح فقط ولا يُرسل لغير Google.</div>'+
+        '<div class="btns"><button type="button" class="btn pri" data-act="aiSend"'+(AI.busy?' disabled':'')+'>إرسال إلى المساعد</button>'+
+        '<select id="aigmodel" style="max-width:220px">'+AI_GEM_MODELS.map(function(m){ return '<option value="'+m+'"'+(m===aiModelGet()?' selected':'')+'>'+m+'</option>'; }).join('')+'</select>'+
+        '<button type="button" class="btn sm" data-act="aiKeyClear">حذف المفتاح</button></div></div>'
+      : '<div style="border:2px solid var(--accent,#12958F);border-radius:12px;padding:10px 12px;margin:8px 0"><b>✨ الرد داخل التطبيق مجاناً (Gemini)</b>'+
+        '<ol class="note" style="margin:6px 0;padding-inline-start:20px"><li>افتح aistudio.google.com/apikey بحساب جوجل (مجاني، بلا بطاقة).</li><li>اضغط «Create API key» وانسخ المفتاح.</li><li>الصقه هنا واضغط «حفظ المفتاح» — لا يغادر متصفحك إلا إلى Google.</li></ol>'+
+        '<input id="aigkey" type="password" dir="ltr" autocomplete="off" placeholder="AIza..." style="width:100%"><label class="note" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="aigremember"> تذكّر المفتاح على هذا الجهاز (وإلا يُمسح عند إغلاق التبويب)</label><div class="btns" style="margin-top:6px"><button type="button" class="btn pri" data-act="aiKeySave">حفظ المفتاح</button></div></div>')+
+    '<details style="margin:8px 0"><summary style="cursor:pointer"><b>🆓 طريقة يدوية بلا مفتاح (نسخ ولصق مع محادثة Claude)</b></summary><div style="padding:6px 0">'+
     '<ol class="note" style="margin:6px 0;padding-inline-start:20px"><li>اكتب طلبك أعلاه ثم اضغط «1) نسخ الطلب».</li><li>افتح محادثة Claude (claude.ai) والصق ما نُسخ وأرسله.</li><li>انسخ ردّ Claude <b>كاملاً</b> والصقه في الصندوق التالي ثم اضغط «2) تحليل الرد».</li></ol>'+
     '<div class="btns"><button type="button" class="btn pri" data-act="aiCopyPrompt">1) نسخ الطلب</button></div>'+
     (S.ui.aiPromptTxt ? '<div style="margin-top:8px"><div class="note">'+(S.ui.aiCopied ? '✅ نُسخ الطلب. إن لم يلصق، انسخه من هنا يدوياً:' : '⚠ لم تنسخ الحافظة تلقائياً — حدّد النص وانسخه يدوياً:')+'</div>'+
       '<textarea id="aiout" rows="4" readonly style="width:100%;direction:ltr;font-size:12px">'+esc(S.ui.aiPromptTxt)+'</textarea>'+
       '<button type="button" class="btn sm" data-act="aiSelectPrompt">تحديد كل النص</button></div>' : '')+
     '<textarea id="aipaste" rows="4" style="width:100%;margin-top:8px" placeholder="الصق هنا رد Claude كاملاً">'+esc(S.ui.aiPasteDraft||'')+'</textarea>'+
-    '<div class="btns" style="margin-top:6px"><button type="button" class="btn pri" data-act="aiPasteApply">2) تحليل الرد</button></div></div>'+
-    '<details style="margin:8px 0"><summary style="cursor:pointer" class="note">⚙ الإرسال التلقائي (اختياري — يحتاج نشر دالة Supabase ومفتاح API مدفوع)</summary>'+
+    '<div class="btns" style="margin-top:6px"><button type="button" class="btn pri" data-act="aiPasteApply">2) تحليل الرد</button></div></div></details>'+
+    '<details style="margin:8px 0"><summary style="cursor:pointer" class="note">⚙ خيار متقدم: دالة Supabase (مفتاح Claude مدفوع)</summary>'+
     '<p class="note">إن نشرتَ الدالة حسب deploy/docs/DEV_AI_SETUP_ar.md فسيصلك الرد مباشرة دون نسخ ولصق.</p>'+
-    '<button type="button" class="btn" data-act="aiSend"'+(AI.busy?' disabled':'')+'>إرسال تلقائي</button></details>';
+    '<button type="button" class="btn" data-act="aiSendServer"'+(AI.busy?' disabled':'')+'>إرسال تلقائي</button></details>';
   chat.forEach(function(m, i){
     if(m.r==='u'){ h += '<div style="margin:10px 0;display:flex;justify-content:flex-start"><div style="background:var(--accent-soft,#E1F5F3);border-radius:14px;padding:9px 13px;max-width:90%;white-space:pre-wrap">'+esc(m.t)+'</div></div>'; return; }
     h += '<div style="margin:10px 0;border:1px solid var(--line);border-radius:14px;padding:10px 13px'+(m.err?';border-color:#C9473E':'')+'"><div style="white-space:pre-wrap">'+esc(m.t)+'</div>';
@@ -20208,6 +20366,7 @@ Object.assign(TR,{"شهادة صحيحة": "Geçerli sertifika", "شهادة غ�
 Object.assign(TR,{"مختبر": "Sınav görevlisi", "المختبر": "Sınav görevlisi", "مختبرو المركز": "Merkez sınav görevlileri", "المركز (لمدير المركز أو المختبر)": "Merkez (merkez müdürü veya sınav görevlisi için)", "الاختبارات الترشيحية": "Aday sınavları", "بانتظار الاختبار": "Sınav bekleyenler", "اختبار هذا الطالب من مهام مختبر المركز.": "Bu öğrencinin sınavı merkezin sınav görevlisinin işidir.", "بانتظار مختبر المركز": "Merkez sınav görevlisi bekleniyor", "اختبار": "Sınav", "السجل": "Geçmiş", "علامة المعلم": "Öğretmen notu", "علامة المختبر": "Sınav görevlisi notu", "المختبِر": "Sınav yapan", "المختبَر": "Sınav konusu", "النتيجة": "Sonuç", "إعادة": "Tekrar", "ناجح": "Başarılı", "يجب اختبار هذا الطالب: ": "Bu öğrenci sınava alınmalı: ", "يجب اختبار هذا الطالب": "Bu öğrenci sınava alınmalı", " · علامة المعلم ": " · Öğretmen notu ", " · المعلم ": " · Öğretmen ", "نجح طالبك في الاختبار الترشيحي: ": "Öğrenciniz aday sınavını geçti: ", " · العلامة ": " · Not ", "ترشيح": "Aday gösterme", "إعادة الاختبار الترشيحي": "Aday sınavı tekrarı", "الطالب": "Öğrenci", "المعلم": "Öğretmen", "لا يوجد مرشَّحون حالياً.": "Şu anda aday yok.", "لاختبار المختبر": "sınav görevlisinin sınavına", "لاختبار المشرف": "yöneticinin sınavına", "العلامة فوق 85 — رُشّح الطالب لاختبار ": "Not 85'in üzerinde — öğrenci şu sınava aday gösterildi: ", "المختبر.": "sınav görevlisi.", "المشرف.": "yönetici.", "المشرف": "Yönetici"});
 /* v38: الدخول كحساب */
 Object.assign(TR,{"👁 وضع المشاهدة (قراءة فقط)": "👁 Görüntüleme modu (salt okunur)", "🧪 وضع التجربة (الحفظ فعلي)": "🧪 Deneme modu (kayıt gerçektir)", "رجوع إلى حسابي": "Hesabıma dön", " — أنت ترى التطبيق كما يراه «": " — Uygulamayı şu kişinin gördüğü gibi görüyorsunuz: «", "👁 مشاهدة": "👁 Görüntüle", "🧪 تجربة": "🧪 Dene", "ابحث بالاسم أو البريد أو الصلاحية للدخول كحساب": "Hesap olarak girmek için ad, e-posta veya yetkiye göre arayın", "تعذّر قراءة الحساب": "Hesap okunamadı", "… يُفتح الحساب": "… Hesap açılıyor", "عدتَ إلى حسابك": "Hesabınıza döndünüz", "وضع المشاهدة: لا يمكن الحفظ. اختر «تجربة» من «الحسابات» إن أردت تجربة العمليات.": "Görüntüleme modu: kayıt yapılamaz. İşlemleri denemek için «Hesaplar»dan «Dene»yi seçin.", "تجربة كمستخدم": "Kullanıcı olarak deneme", "متابعة": "Devam"});
+Object.assign(TR,{"✨ الرد داخل التطبيق (Gemini مجاني)": "✨ Uygulama içinde yanıt (ücretsiz Gemini)", "المفتاح محفوظ على هذا الجهاز فقط.": "Anahtar yalnızca bu cihazda saklanır.", "إرسال إلى المساعد": "Asistana gönder", "حذف المفتاح": "Anahtarı sil", "✨ الرد داخل التطبيق مجاناً (Gemini)": "✨ Uygulama içinde ücretsiz yanıt (Gemini)", "حفظ المفتاح": "Anahtarı kaydet", "🆓 طريقة يدوية بلا مفتاح (نسخ ولصق مع محادثة Claude)": "🆓 Anahtarsız elle yöntem (Claude sohbetiyle kopyala-yapıştır)", "⚙ خيار متقدم: دالة Supabase (مفتاح Claude مدفوع)": "⚙ Gelişmiş: Supabase işlevi (ücretli Claude anahtarı)", "حُفظ المفتاح على هذا الجهاز فقط ✅": "Anahtar yalnızca bu cihaza kaydedildi ✅", "حُذف المفتاح من هذا الجهاز": "Anahtar bu cihazdan silindi", "الخطوط": "Yazı tipleri", "خط النصوص والجداول والأزرار": "Metin, tablo ve düğme yazı tipi", "خط العناوين والأرقام الكبيرة": "Başlık ve büyük rakam yazı tipi", "خط نص القرآن (مكتبة التلاوة)": "Kur'an metni yazı tipi (tilavet kütüphanesi)", "اختر من القائمة أو اكتب اسم أي خط من fonts.google.com (يدعم العربية). اتركه فارغاً للخط الأصلي. يصل لكل الحسابات.": "Listeden seçin veya fonts.google.com'dan Arapça destekli herhangi bir yazı tipi adı yazın. Boş bırakırsanız varsayılan kalır. Tüm hesaplara uygulanır.", "الخطوط تُحمَّل من Google Fonts (تحتاج اتصالاً بالإنترنت؛ دون اتصال يُستعمل خط النظام مؤقتاً).": "Yazı tipleri Google Fonts'tan yüklenir (internet gerekir; çevrimdışıyken geçici olarak sistem yazı tipi kullanılır).", "تعذّر الرد: ": "Yanıt verilemedi: "});
 var AL=/[\u0600-\u06FF]/, EX=Object.create(null), BK=Object.create(null);
 Object.keys(TR).forEach(function(k){ EX[k]=TR[k];
   if(k.length>=3){ var m=/[\u0600-\u06FF]+/.exec(k); if(m){ (BK[m[0]]=BK[m[0]]||[]).push({k:k,o:m.index}); } } });
