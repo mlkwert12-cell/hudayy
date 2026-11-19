@@ -1,8 +1,6 @@
 /* غيّر رقم النسخة عند كل رفع جديد ليصل التحديث للمستخدمين */
-const VERSION = 'v62';
+const VERSION = 'v57';
 const CACHE = 'anwar-' + VERSION;
-const FONTS = 'anwar-fonts';   // الخطوط: تُحفظ بشكل دائم ولا تُحذف مع تحديث النسخة
-const LIBS = 'anwar-libs';     // مكتبات CDN (Supabase وExcel…): تعمل دون اتصال بعد أول تحميل
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -11,7 +9,7 @@ self.addEventListener('install', function (e) {
 self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (ks) {
-      return Promise.all(ks.filter(function (k) { return k.indexOf('anwar-') === 0 && k !== CACHE && k !== FONTS && k !== LIBS; }).map(function (k) { return caches.delete(k); }));
+      return Promise.all(ks.filter(function (k) { return k.indexOf('anwar-') === 0 && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
 });
@@ -19,27 +17,7 @@ self.addEventListener('fetch', function (e) {
   var r = e.request;
   if (r.method !== 'GET') return;
   var u = new URL(r.url);
-  if (u.origin !== location.origin) {
-    var h = u.hostname, store = null, swr = false;
-    if (h === 'fonts.googleapis.com') { store = FONTS; swr = true; }       // ملف CSS: من المحفوظ فوراً وتحديث بالخلفية
-    else if (h === 'fonts.gstatic.com') { store = FONTS; }                  // ملفات الخطوط: من المحفوظ دائماً (لا تتغيّر)
-    else if (h === 'cdnjs.cloudflare.com' || h === 'cdn.jsdelivr.net' || h === 'unpkg.com') { store = LIBS; swr = true; }
-    if (!store) return;                                                     // لا نتدخل في Supabase وغيره
-    e.respondWith(caches.open(store).then(function (c) {
-      return c.match(r).then(function (hit) {
-        var usable = hit && !(hit.type === 'opaque' && r.mode === 'cors');
-        var get = function () {
-          return fetch(r).then(function (res) {
-            if (res && (res.ok || res.type === 'opaque')) c.put(r, res.clone());
-            return res;
-          });
-        };
-        if (usable) { if (swr) e.waitUntil(get().catch(function () {})); return hit; }   // الخطوط لا تتغيّر: لا طلب شبكة إطلاقاً
-        return get();
-      });
-    }));
-    return;
-  }
+  if (u.origin !== location.origin) return;            // لا نتدخل في Supabase ولا المكتبات الخارجية
   if (r.mode === 'navigate') {                          // الصفحة: النسخة المحفوظة فوراً (فتح سريع) وتُحدَّث في الخلفية؛ دون نسخة محفوظة نستعمل الشبكة
     e.respondWith(caches.match('index.html').then(function (hit) {
       var net = fetch(r).then(function (res) {
