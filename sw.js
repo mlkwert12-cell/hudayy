@@ -1,5 +1,5 @@
 /* غيّر رقم النسخة عند كل رفع جديد ليصل التحديث للمستخدمين */
-const VERSION='v48';
+const VERSION = 'v54';
 const CACHE = 'anwar-' + VERSION;
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
@@ -18,12 +18,15 @@ self.addEventListener('fetch', function (e) {
   if (r.method !== 'GET') return;
   var u = new URL(r.url);
   if (u.origin !== location.origin) return;            // لا نتدخل في Supabase ولا المكتبات الخارجية
-  if (r.mode === 'navigate') {                          // الصفحة: الشبكة أولاً ثم النسخة المحفوظة عند انقطاع الإنترنت
-    e.respondWith(
-      fetch(r).then(function (res) {
-        var cp = res.clone(); caches.open(CACHE).then(function (c) { c.put('index.html', cp); }); return res;
-      }).catch(function () { return caches.match('index.html'); })
-    );
+  if (r.mode === 'navigate') {                          // الصفحة: النسخة المحفوظة فوراً (فتح سريع) وتُحدَّث في الخلفية؛ دون نسخة محفوظة نستعمل الشبكة
+    e.respondWith(caches.match('index.html').then(function (hit) {
+      var net = fetch(r).then(function (res) {
+        if (res && res.ok) { var cp = res.clone(); caches.open(CACHE).then(function (c) { c.put('index.html', cp); }); }
+        return res;
+      });
+      if (hit) { e.waitUntil(net.catch(function () {})); return hit; }
+      return net.catch(function () { return caches.match('index.html'); });
+    }));
     return;
   }
   e.respondWith(caches.match(r).then(function (hit) {
