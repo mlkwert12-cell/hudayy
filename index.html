@@ -958,7 +958,7 @@ function downloadBlob(name,data,mime){
     var a=document.createElement('a');
     a.href=url;a.download=name;
     document.body.appendChild(a);a.click();a.remove();
-    setTimeout(function(){URL.revokeObjectURL(url);},4000);
+    setTimeout(function(){URL.revokeObjectURL(url);},60000);
     toast('تم تنزيل الملف');
   }catch(e){toast('تعذّر إنشاء الملف.');}
 }
@@ -3691,7 +3691,7 @@ ACT.exportStudentsXlsx=function(){
     a.href=url;
     a.download='الطلاب-'+today()+'.xlsx';
     document.body.appendChild(a);a.click();a.remove();
-    setTimeout(function(){URL.revokeObjectURL(url);},4000);
+    setTimeout(function(){URL.revokeObjectURL(url);},60000);
     toast('تم تنزيل الملف');
   }catch(e){
     toast('تعذّر إنشاء الملف.');
@@ -3991,7 +3991,7 @@ ACT.exportEnrollXlsx=function(){
     a.href=url;
     a.download='التسجيلات-'+Y+'.xlsx';
     document.body.appendChild(a);a.click();a.remove();
-    setTimeout(function(){URL.revokeObjectURL(url);},4000);
+    setTimeout(function(){URL.revokeObjectURL(url);},60000);
     toast('تم تنزيل الملف');
   }catch(e){
     toast('تعذّر إنشاء الملف.');
@@ -4814,7 +4814,7 @@ function downloadXlsxLegacy(name,sheets){
     var a=document.createElement('a');
     a.href=url;a.download=name+'-'+today()+'.xlsx';
     document.body.appendChild(a);a.click();a.remove();
-    setTimeout(function(){URL.revokeObjectURL(url);},4000);
+    setTimeout(function(){URL.revokeObjectURL(url);},60000);
     toast('تم تنزيل الملف');
   }catch(e){
     toast('تعذّر إنشاء الملف.');
@@ -5639,7 +5639,7 @@ function template(col){
   a.href=url;
   a.download='نموذج-استيراد-'+def.label+'.xlsx';
   document.body.appendChild(a);a.click();a.remove();
-  setTimeout(function(){URL.revokeObjectURL(url);},4000);
+  setTimeout(function(){URL.revokeObjectURL(url);},60000);
   toast('تم تنزيل النموذج');
 }
 /* ============================================================
@@ -11572,7 +11572,7 @@ if(!S.view || !VIEWS[S.view]){
   VIEWS.videoCerts=vcRender;
   function save(blob,name){
     var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
-    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},4000);
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},60000);
   }
   function fnm(d,ext){return 'شهادة-'+String(d.name).replace(/[\\/:*?"<>|\s]+/g,'-')+'.'+ext;}
   /* صوت الشهادة: تلاوة آية (القمر 17 و22) من cdn.islamic.network */
@@ -17297,7 +17297,7 @@ function xpSummary(wb,c){
 function xpDownloadBlob(name,blob){
   var url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
-  setTimeout(function(){URL.revokeObjectURL(url);},4000);
+  setTimeout(function(){URL.revokeObjectURL(url);},60000);
 }
 /* sheets: [{name, head, rows, title?}] ؛ opts: {summary:{X,rg,scope}, scope, range} */
 function xpExport(name,sheets,opts){
@@ -19039,7 +19039,7 @@ ACT.devExport = function(){
   var d = Object.assign({}, DV()); delete d.log;
   var blob = new Blob([JSON.stringify({app:'hudayy-dev', v:1, dev:d, institution:(S.settings||{}).institution||''}, null, 1)], {type:'application/json'});
   var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'dev-settings-'+today()+'.json';
-  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 60000);
 };
 document.addEventListener('change', function(ev){
   if(!ev.target || ev.target.id!=='devimportfile') return;
