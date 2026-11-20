@@ -20748,6 +20748,14 @@ function tcStateText(l){
 }
 /* ---------- الصفحة ---------- */
 NAV.splice(NAV.map(function(n){ return n[0]; }).indexOf('teachers') + 1, 0, ['courses', 'الدورات التطويرية', 'الدورات', 'quranbook', 'الحلقة والتعليم']);
+/* القائمة المنسدلة تُبنى من ED_MENU: نُدرج الدورات في «الحلقة والتعليم» (وإلا تظهر في «أخرى» أسفل القائمة) */
+(function(){
+  var g = ED_MENU.filter(function(x){ return x.h === 'الحلقة والتعليم'; })[0];
+  if(g && !g.items.some(function(i){ return i[0] === 'courses'; })){
+    var k = g.items.map(function(i){ return i[0]; }).indexOf('week');
+    g.items.splice(k < 0 ? g.items.length : k + 1, 0, ['courses', 'الدورات التطويرية']);
+  }
+})();
 VIEWS.courses = function(){
   if(S.ui.tcRes) return tcResultsView(S.ui.tcRes);
   var rows = tcLessons(), mgr = tcIsManager(), sup = myLevel() >= 3;
