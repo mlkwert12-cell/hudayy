@@ -886,7 +886,7 @@ var RLESSONS=57;
    المجموعات
    ============================================================ */
 var COLS=['regions','centers','halaqat','students','enrollments','teachers','supervisors',
-          'books','lessons','attendance','tattendance',
+          'books','lessons','libraryItems','attendance','tattendance',
           'prog','tevals','certificates','studentnotes','sessions','recordings','depts','homework',
           'msglog','msgsched','notifications','exams','rashidiExams','editRequests','tickets','mgrades','announcements','surveyAnswers','leaveReqs','tlate','tcourses','tcresults','tckeys'];
 var LIMIT=300;
@@ -1032,7 +1032,7 @@ var NAV=[
 var RAW={};
 var S={
   regions:[], centers:[], halaqat:[], students:[], enrollments:[], teachers:[], supervisors:[],
-  books:[], lessons:[], attendance:[], tattendance:[], leaveReqs:[], tlate:[], tcourses:[], tcresults:[], tckeys:[],
+  books:[], lessons:[], libraryItems:[], attendance:[], tattendance:[], leaveReqs:[], tlate:[], tcourses:[], tcresults:[], tckeys:[],
   prog:[], tevals:[], certificates:[], studentnotes:[], sessions:[],
   msglog:[], msgsched:[], notifications:[], exams:[], rashidiExams:[], recordings:[], depts:[], homework:[],
   settings:JSON.parse(JSON.stringify(DEF)),
@@ -1270,6 +1270,14 @@ function applyScope(){
     return cs[b.centerId];
   });
   var Bk={};books.forEach(function(b){Bk[b.id]=1;});
+  var libraryItems=R('libraryItems').filter(function(it){
+    if(role==='gm'||role==='admin')return true;
+    if(it.status!=='published'&&!(it.createdBy&&it.createdBy===myId))return false;
+    if(it.scopeType==='global')return it.status==='published'||(it.createdBy&&it.createdBy===myId);
+    if(it.scopeType==='region')return !!regs[it.scopeId];
+    if(it.scopeType==='center')return !!cs[it.scopeId];
+    return false;
+  });
   var annHome=window.__annHomeFor?window.__annHomeFor(role,me,E):null;
   var mySv={};R('announcements').forEach(function(a){if(a.createdBy===myId)mySv[a.id]=1;});
   var out={
@@ -1285,6 +1293,7 @@ function applyScope(){
     }),
     books:books,
     lessons:R('lessons').filter(function(l){return Bk[l.bookId];}),
+    libraryItems:libraryItems,
     attendance:R('attendance').map(function(a){
       var mk={};Object.keys(a.marks||{}).forEach(function(k){if(St[k])mk[k]=a.marks[k];});
       return Object.assign({},a,{marks:mk});
@@ -11659,7 +11668,7 @@ renderNav = function(){
   // بوابة الطالب/ولي الأمر
   document.body.classList.toggle('is-student', r === 'student' || r === 'parent');
   if(r === 'student' || r === 'parent'){
-    if(S.view !== 'portal' && S.view !== 'tilawat' && S.view !== 'rashVideos') S.view = 'portal';
+    if(S.view !== 'portal' && S.view !== 'tilawat' && S.view !== 'rashVideos' && S.view !== 'scientificLibrary') S.view = 'portal';
     var navS = $('#nav');
     if(navS){
       navS.innerHTML =
@@ -22565,6 +22574,194 @@ function ofInit(){
 }
 ofInit();
 /* ============================================================
+   المكتبة العلمية — وحدة مستقلة مضافة بالتوازي مع كتب المناهج
+   الإصدار الأول: فهرسة المحتوى وإدارته وتوزيعه بروابط ومصادر موثقة.
+   لا تستبدل هذه الوحدة قارئ القرآن أو مكتبة التلاوات الحالية.
+   ============================================================ */
+(function(){
+  'use strict';
+  if(typeof S==='undefined'||typeof Data==='undefined')return;
+
+  var LIB_TYPES=[
+    ['book','كتاب / مرجع'],['poem','منظومة'],['audio','شرح صوتي'],
+    ['recitation','تلاوة قرآنية'],['qiraat','قراءات وروايات'],['video','درس مرئي'],['other','مادة أخرى']
+  ];
+  var LIB_LICENSES=[
+    ['unknown','غير محدد — يحتاج تحقق'],['public_domain','ملكية عامة'],
+    ['cc_by','Creative Commons BY'],['cc_by_sa','Creative Commons BY-SA'],
+    ['permission','إذن إعادة نشر موثق'],['link_only','رابط خارجي فقط']
+  ];
+  var LIB_STATUS=[['draft','مسودة'],['published','منشور']];
+  function libTypeName(k){var x=LIB_TYPES.filter(function(a){return a[0]===k;})[0];return x?x[1]:'مادة';}
+  function libScopeLabel(x){
+    if(x.scopeType==='global')return 'المكتبة العامة';
+    if(x.scopeType==='region'){
+      var r=(S.regions||[]).filter(function(a){return a.id===x.scopeId;})[0];return 'منطقة: '+(r?r.name:'—');
+    }
+    var c=(S.centers||[]).filter(function(a){return a.id===x.scopeId;})[0];return 'مركز: '+(c?c.name:'—');
+  }
+  function libCanManage(){return myLevel()>=3;}
+  function libCanEdit(x){
+    if(myRole()==='gm'||myRole()==='admin')return true;
+    if(!libCanManage()||!x)return false;
+    if(myRole()==='cs')return x.scopeType==='center'&&x.scopeId===myCenterId();
+    if(myRole()==='rm')return x.scopeType==='region'&&x.scopeId===((S.profile&&S.profile.region_id)||(S.me&&S.me.regionId)||'');
+    if(myRole()==='am')return x.scopeType==='region'&&(S.regions||[]).some(function(r){return r.id===x.scopeId;});
+    return false;
+  }
+  function libOpen(url){
+    var u=safeUrl(url);
+    if(!u){toast('لا يوجد رابط صالح لهذه المادة.');return;}
+    window.open(u,'_blank','noopener,noreferrer');
+  }
+  function vScientificLibrary(){
+    var q=String(S.ui.libQ||'').trim().toLowerCase();
+    var typ=S.ui.libType||'';
+    var rows=(S.libraryItems||[]).filter(function(x){
+      if(typ&&x.kind!==typ)return false;
+      if(!q)return true;
+      return [x.title,x.author,x.reciter,x.riwaya,x.description,x.sourceName,x.category]
+        .some(function(v){return String(v||'').toLowerCase().indexOf(q)>=0;});
+    }).sort(function(a,b){return String(a.title||'').localeCompare(String(b.title||''),'ar');});
+    var h=vh('المكتبة العلمية','كتب ومراجع ومنظومات وتلاوات ومواد صوتية، مع توزيعها حسب الصلاحيات.',
+      libCanManage()?A('<button type="button" class="btn pri" data-act="newLibraryItem">'+ico('plus')+'إضافة مادة</button>'):'' );
+    h+='<div class="banner">هذه المكتبة مستقلة عن كتب خطط الدروس وعن نظام القرآن والتلاوات الحالي. الإصدار الحالي يفهرس المواد وروابطها؛ لا يستضيف الملفات ولا يتيح تنزيلها دون إعداد تخزين وترخيص مناسب.</div>';
+    h+='<div class="filters"><input type="search" id="libQ" data-bind="libQ" value="'+esc(S.ui.libQ||'')+'" placeholder="ابحث في عنوان المادة أو المؤلف أو القارئ" aria-label="بحث المكتبة">'+
+      '<select id="libType" data-bind="libType" aria-label="نوع المادة">'+selOpts([['','كل الأنواع']].concat(LIB_TYPES),typ)+'</select></div>';
+    if(!rows.length){
+      h+=emptyBox('لا توجد مواد مطابقة',libCanManage()?'أضف أول كتاب أو منظومة أو مادة صوتية إلى الفهرس.':'لم يوزّع المشرف مواد على نطاقك بعد.',
+        libCanManage()?A('<button type="button" class="btn pri" data-act="newLibraryItem">إضافة مادة للمكتبة</button>'):'');
+      return h;
+    }
+    h+='<div class="gridcards">'+rows.map(function(x){
+      var meta=[libTypeName(x.kind),x.author||x.reciter||'',x.riwaya?'رواية '+x.riwaya:''].filter(Boolean).join(' · ');
+      var rights=x.license==='unknown'?'الحقوق غير متحققة':(LIB_LICENSES.filter(function(a){return a[0]===x.license;})[0]||[])[1]||'';
+      return '<article class="card" style="margin:10px 0">'+
+        '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><h3 style="margin:0 0 5px">'+esc(x.title)+'</h3><div class="sub">'+esc(meta)+'</div></div><span class="pill">'+esc(libScopeLabel(x))+'</span></div>'+
+        (x.description?'<p style="margin:10px 0">'+esc(x.description)+'</p>':'')+
+        '<p class="note">المصدر: '+esc(x.sourceName||'غير محدد')+' · الحقوق: '+esc(rights)+'</p>'+
+        '<div class="btns">'+(x.contentUrl?'<button type="button" class="btn pri" data-act="openLibraryItem" data-id="'+esc(x.id)+'">فتح المادة</button>':'')+
+        (x.sourceUrl?'<button type="button" class="btn" data-act="openLibrarySource" data-id="'+esc(x.id)+'">صفحة المصدر</button>':'')+
+        (libCanEdit(x)?'<button type="button" class="btn" data-act="editLibraryItem" data-id="'+esc(x.id)+'">تعديل</button><button type="button" class="btn" data-act="delLibraryItem" data-id="'+esc(x.id)+'">حذف</button>':'')+'</div></article>';
+    }).join('')+'</div>';
+    return h;
+  }
+  VIEWS.scientificLibrary=vScientificLibrary;
+
+  function libraryForm(id){
+    if(!libCanManage()){toast('لا تملك صلاحية إدارة المكتبة.');return;}
+    var old=id?find('libraryItems',id):null;
+    if(id&&!libCanEdit(old)){toast('لا تملك صلاحية تعديل هذه المادة.');return;}
+    var role=myRole(), scopeOpts=[];
+    if(role==='gm'||role==='admin')scopeOpts=[['global','المكتبة العامة']];
+    if(role==='am'||role==='rm')scopeOpts=(S.regions||[]).map(function(r){return [r.id,'منطقة: '+r.name];});
+    if(role==='cs')scopeOpts=(S.centers||[]).filter(function(c){return c.id===myCenterId();}).map(function(c){return [c.id,'مركز: '+c.name];});
+    var defaultScope=old?old.scopeId:(scopeOpts[0]?scopeOpts[0][0]:'');
+    var defaultType=old?old.scopeType:((role==='gm'||role==='admin')?'global':(role==='cs'?'center':'region'));
+    var scopeRows=scopeOpts;
+    if(defaultType==='global')scopeRows=[['global','المكتبة العامة']];
+    var v=old?Object.assign({},old):{
+      kind:'book',license:'unknown',status:'draft',scopeType:defaultType,scopeId:defaultScope,
+      sourceName:'',sourceUrl:'',contentUrl:'',title:'',author:'',reciter:'',riwaya:'',description:''
+    };
+    M.push({
+      title:old?'تعديل مادة المكتبة':'إضافة مادة إلى المكتبة',values:v,wide:1,
+      fields:[
+        {k:'title',l:'عنوان المادة',req:1,full:1},
+        {k:'kind',l:'نوع المادة',t:'select',o:LIB_TYPES},
+        {k:'author',l:'المؤلف / الناظم'},
+        {k:'reciter',l:'القارئ / الشارح'},
+        {k:'riwaya',l:'الرواية / الطريق (إن وجد)'},
+        {k:'category',l:'التصنيف العلمي',hint:'مثال: التجويد، الفقه الشافعي، التفسير، العقيدة.'},
+        {k:'description',l:'وصف مختصر',t:'textarea',full:1},
+        {k:'sourceName',l:'اسم المصدر',req:1},
+        {k:'sourceUrl',l:'رابط صفحة المصدر',t:'url',req:1,full:1},
+        {k:'contentUrl',l:'رابط فتح المادة',t:'url',full:1,hint:'رابط مباشر أو صفحة قراءة/استماع. لا تضع رابطاً لملف لا تملك حق إعادة نشره.'},
+        {k:'license',l:'حالة الترخيص',t:'select',o:LIB_LICENSES,full:1},
+        {k:'status',l:'حالة النشر',t:'select',o:LIB_STATUS},
+        {k:'scopeType',l:'نطاق التوزيع',t:'select',o:[['global','عام'],['region','منطقة'],['center','مركز']]},
+        {k:'scopeId',l:'المنطقة / المركز المستهدف',t:'select',o:scopeRows}
+      ],
+      submit:function(x){
+        x.title=String(x.title||'').trim();x.sourceName=String(x.sourceName||'').trim();
+        var rawSrc=String(x.sourceUrl||'').trim(),rawCnt=String(x.contentUrl||'').trim();
+        x.sourceUrl=safeUrl(rawSrc);x.contentUrl=safeUrl(rawCnt);
+        if(!x.title)return 'أدخل عنوان المادة.';
+        if(!x.sourceName||!rawSrc)return 'أدخل اسم المصدر ورابط صفحة المصدر.';
+        if(!x.sourceUrl)return 'رابط المصدر يجب أن يبدأ بـ https:// أو http://.';
+        if(rawCnt&&!x.contentUrl)return 'رابط المادة غير صالح.';
+        if(x.license==='unknown'&&x.status==='published')return 'تحقق من الترخيص أولاً أو أبقِ المادة مسودة.';
+        if(role==='gm'||role==='admin'){
+          x.scopeType='global';x.scopeId='global';
+        }else if(role==='cs'){
+          x.scopeType='center';x.scopeId=myCenterId();
+          if(!x.scopeId)return 'حسابك غير مرتبط بمركز.';
+        }else if(role==='rm'){
+          x.scopeType='region';
+          var region=(S.profile&&S.profile.region_id)||(S.me&&S.me.regionId)||'';
+          if(!region)return 'حسابك غير مرتبط بمنطقة.';
+          x.scopeId=region;
+        }else if(role==='am'){
+          x.scopeType='region';
+          var regionId=String(x.scopeId||'');
+          if(!(S.regions||[]).some(function(r){return r.id===regionId;}))return 'اختر منطقة ضمن نطاق إدارتك.';
+          x.scopeId=regionId;
+        }else return 'لا تملك صلاحية الإضافة.';
+        x.updatedAt=new Date().toISOString();
+        if(!old){x.createdAt=x.updatedAt;x.createdBy=SB.user?SB.user.id:'local';}
+        return Data.put('libraryItems',old?old.id:uid(),x).then(function(){toast(old?'تم تحديث المادة':'أُضيفت المادة إلى المكتبة');});
+      }
+    });
+  }
+  ACT.newLibraryItem=function(){libraryForm();};
+  ACT.editLibraryItem=function(d){libraryForm(d.id);};
+  ACT.openLibraryItem=function(d){var x=find('libraryItems',d.id);if(x)libOpen(x.contentUrl);};
+  ACT.openLibrarySource=function(d){var x=find('libraryItems',d.id);if(x)libOpen(x.sourceUrl);};
+  ACT.delLibraryItem=function(d){
+    var x=find('libraryItems',d.id);if(!x||!libCanEdit(x))return;
+    confirmBox('حذف مادة من المكتبة','سيُحذف سجل الفهرسة فقط، ولن يُحذف الملف الموجود لدى المصدر.','حذف',function(){
+      Data.del('libraryItems',x.id).then(function(){toast('حُذفت المادة من الفهرس');},function(e){toast(errMsg(e));});
+    });
+  };
+
+  // صفحة المكتبة ضمن منظومة القوائم: NAV وNAV_ALL (لوحة المبرمج تعيد بناء NAV منها) وقائمة ED_MENU.
+  var LIB_NAV=['scientificLibrary','المكتبة العلمية','المكتبة','books','الحلقة والتعليم'];
+  if(!NAV.some(function(n){return n[0]==='scientificLibrary';}))NAV.push(LIB_NAV);
+  if(typeof NAV_ALL!=='undefined'&&!NAV_ALL.some(function(n){return n[0]==='scientificLibrary';}))NAV_ALL.push(LIB_NAV);
+  try{
+    var grp=ED_MENU.filter(function(g){return g.h==='الكتب';})[0];
+    if(grp&&!grp.items.some(function(i){return i[0]==='scientificLibrary';}))grp.items.push(['scientificLibrary','المكتبة العلمية']);
+  }catch(e){}
+  // كل من له حساب فعّال (مستوى 1 فأعلى) يقرأ المكتبة؛ والخادم هو الذي يحدّد ما يصله (RLS).
+  var oldNavAllowed=navAllowed;
+  navAllowed=function(v){
+    if(v==='scientificLibrary')return myLevel()>=1;
+    return oldNavAllowed.apply(this,arguments);
+  };
+  // الطالب وولي الأمر: قائمتهم مبنية على حدة (بوابتي/التلاوات)، فتُضاف المكتبة إليها هنا.
+  var oldRenderNav=renderNav;
+  renderNav=function(){
+    oldRenderNav.apply(this,arguments);
+    var r=myRole();
+    if(r!=='student'&&r!=='parent')return;
+    var cur=S.view==='scientificLibrary'?' aria-current="page"':'';
+    var nav=document.getElementById('nav');
+    if(nav&&!nav.querySelector('[data-v="scientificLibrary"]')){
+      var b=document.createElement('button');b.type='button';b.setAttribute('data-act','nav');b.setAttribute('data-v','scientificLibrary');
+      if(cur)b.setAttribute('aria-current','page');
+      b.innerHTML=ico('books')+'المكتبة العلمية';
+      var out=nav.querySelector('[data-act="logout"]');
+      nav.insertBefore(b,out||null);
+    }
+    var tb=document.getElementById('tabbar');
+    if(tb&&!tb.querySelector('[data-v="scientificLibrary"]')){
+      var t=document.createElement('button');t.type='button';t.setAttribute('data-act','nav');t.setAttribute('data-v','scientificLibrary');
+      if(cur)t.setAttribute('aria-current','page');
+      t.innerHTML=ico('books')+'<span>المكتبة</span>';tb.appendChild(t);
+    }
+  };
+})();
+/* ============================================================
    نهاية التطبيق
    ============================================================ */
 /* أعلى الأرقام من الخادم (أرقام الشهادات والذاتية) تُحدَّث دورياً لمن يكتب سجلات: لا من نطاق المستخدم المحدود */
@@ -22599,6 +22796,7 @@ Object.assign(TR,{"الدورات التطويرية": "Gelişim kursları", "ا
 Object.assign(TR,{"اختبار داخل التطبيق بتصحيح تلقائي (بدل نموذج Google)": "Uygulama içi sınav, otomatik düzeltme (Google Form yerine)", "أسئلة الاختبار": "Sınav soruları", "اختبار الدرس": "Ders sınavı", "إنهاء الاختبار": "Sınavı bitir", "صورة العلامة *": "Not görseli *", "عرض الصورة": "Görseli göster", "تصحيح تلقائي": "Otomatik düzeltme", "الإثبات": "Kanıt", "حفظ علامتي": "Notumu kaydet", "أرفق صورة العلامة أولاً (إجبارية)": "Önce not görselini ekleyin (zorunlu)"});
 Object.assign(TR,{"حفظ Word (.docx)": "Word olarak kaydet (.docx)", "إحصائيات كاملة (Word)": "Tam istatistikler (Word)", "طباعة / PDF": "Yazdır / PDF", "التقارير والطباعة": "Raporlar ve yazdırma", "التقارير والطباعة (PDF · Word · الطباعة)": "Raporlar ve yazdırma (PDF · Word)", "العلامة المائية (شعار الحلقات)": "Filigran (halka logosu)", "إرجاع الافتراضي": "Varsayılana dön", "جارٍ إنشاء ملف Word…": "Word dosyası oluşturuluyor…", "تم حفظ ملف Word": "Word dosyası kaydedildi"});
 Object.assign(TR,{"مستوى المعلم (التطويري)": "Öğretmen seviyesi (gelişim)", "مستوى المعلم": "Öğretmen seviyesi", "مستواه": "Seviyesi", "مستوى المعلم نفسه (أول، ثاني…). تُستهدف به الدورات التطويرية، وتُرقّيه إلى مستوى أعلى بعد اجتياز دورته. أما مستوى الطلاب فهو مستوى الحلقة.": "Öğretmenin kendi seviyesi (birinci, ikinci…). Gelişim kursları bu seviyeye göre hedeflenir; kursu geçince üst seviyeye yükseltilir. Öğrencilerin seviyesi ise halkanın seviyesidir.", "مستوى الحلقة؛ يُسجَّل تلقائياً لطلابها، ويصل المعلم برنامج هذا المستوى (الكتب والأهداف) فوراً.": "Halkanın seviyesi; öğrencilerine otomatik kaydedilir ve öğretmene bu seviyenin programı (kitaplar ve hedefler) hemen ulaşır.", "اختر المرحلة…": "Aşamayı seçin…", "كل طلاب الحلقة يكونون في هذه المرحلة وعلى برنامجها.": "Halkadaki tüm öğrenciler bu aşamada ve programındadır.", "اختر مرحلة الحلقة.": "Halkanın aşamasını seçin.", "وصل المعلم برنامج المستوى:": "Öğretmene seviye programı ulaştı:", "كتاباً بأهدافها": "kitap, hedefleriyle birlikte", "لا توجد في المركز كتب لهذا المستوى بعد؛ استورد خطط الكتب فتصل للمعلم تلقائياً": "Merkezde bu seviyeye ait kitap henüz yok; kitap planlarını içe aktarın, öğretmene otomatik ulaşır", "تعذّر ربط كتب المستوى بالمعلم تلقائياً (صلاحيات)؛ يختارها المعلم من «كتبي»": "Seviye kitapları öğretmene otomatik bağlanamadı (yetki); öğretmen «Kitaplarım»dan seçer", "ترقية المعلم": "Öğretmeni yükselt", "ترقية المعلم لمستوى أعلى": "Öğretmeni üst seviyeye yükselt", "المستوى الجديد": "Yeni seviye", "ملاحظة / النتيجة (اختياري)": "Not / sonuç (isteğe bağlı)", "ترقية": "Yükselt", "اختر المستوى.": "Seviyeyi seçin.", "المعلم في هذا المستوى بالفعل.": "Öğretmen zaten bu seviyede.", "المستوى الحالي:": "Mevcut seviye:", "ينتقل بعدها فوراً إلى دورات المستوى الجديد.": "Ardından hemen yeni seviyenin kurslarına geçer.", "المستوى المستهدف": "Hedef seviye", "يظهر الدرس للمعلمين في هذا المستوى فقط. بعد اجتيازهم تُرقّيهم فيروا دورات المستوى التالي.": "Ders yalnızca bu seviyedeki öğretmenlere görünür. Geçtikten sonra yükselttiğinizde bir sonraki seviyenin kurslarını görürler.", "المستهدف": "Hedef", "مستواك التطويري:": "Gelişim seviyen:", "تظهر لك دورات مستواك. وعند اجتيازها يرقّيك المشرف لمستوى أعلى.": "Seviyene ait kurslar görünür. Geçince denetmen seni üst seviyeye yükseltir.", "لم يُحدَّد مستواك التطويري بعد؛ يحدده المشرف.": "Gelişim seviyen henüz belirlenmedi; denetmen belirler.", "رفع مستوى كل الحلقات": "Tüm halkaların seviyesini yükselt", "رفع مستوى الحلقة": "Halkanın seviyesini yükselt", "رفع المستوى": "Seviyeyi yükselt", "رفع مستوى هذه الحلقة مستوى واحداً": "Bu halkanın seviyesini bir yükselt", "تراجع عن آخر رفع": "Son yükseltmeyi geri al", "التراجع عن آخر رفع": "Son yükseltmeyi geri al", "لا توجد حلقات يمكن رفع مستواها.": "Seviyesi yükseltilebilecek halka yok.", "في أعلى مستوى": "En üst seviyede", "بلا مستوى": "Seviyesiz", "لا يوجد رفع حديث للتراجع عنه.": "Geri alınacak yakın bir yükseltme yok.", "يمكنك التراجع عن هذا الرفع لاحقاً من زر «تراجع عن آخر رفع».": "Bu yükseltmeyi daha sonra «Son yükseltmeyi geri al» düğmesinden geri alabilirsiniz.", "لن تُرفع:": "Yükseltilmeyecekler:", "ستنتقل": "Yükseltilecek:", "حلقة إلى المستوى التالي، ومعها": "halka bir sonraki seviyeye, yanında", "طالب نشط، ويصل معلميها برنامج المستوى الجديد (الكتب والأهداف) فوراً.": "aktif öğrenci; öğretmenlerine yeni seviyenin programı (kitaplar ve hedefler) hemen ulaşır.", "المرحلة ←": "Aşama ←", "رُفع مستوى": "Seviyesi yükseltilen:", "رُقّي": "yükseltildi:", "أُعيدت": "Geri alındı:", "حلقة إلى مستواها السابق": "halka önceki seviyesine", "رفضت قاعدة البيانات رفع المستوى:": "Veritabanı seviye yükseltmeyi reddetti:", "رفضت قاعدة البيانات التراجع:": "Veritabanı geri almayı reddetti:", "العمر الحالي": "Mevcut yaş", "أقل من شهر": "1 aydan az", "فُتح التطبيق بالوضع الآمن لأن الفتح السابق لم يكتمل. النصوص والألوان المخصصة معطّلة مؤقتاً.": "Uygulama, önceki açılış tamamlanmadığı için güvenli modda açıldı. Özel metinler ve renkler geçici olarak devre dışı.", "تراجع عن الرفع": "Yükseltmeyi geri al"});
+Object.assign(TR,{"المكتبة العلمية": "İlmî Kütüphane", "المكتبة": "Kütüphane", "المصادر والمناهج": "Kaynaklar ve müfredat", "كتب ومراجع ومنظومات وتلاوات ومواد صوتية، مع توزيعها حسب الصلاحيات.": "Kitaplar, kaynaklar, manzumeler, tilavetler ve sesli içerikler; yetkilere göre dağıtılır.", "إضافة مادة": "İçerik ekle", "إضافة مادة للمكتبة": "Kütüphaneye içerik ekle", "إضافة مادة إلى المكتبة": "Kütüphaneye içerik ekle", "تعديل مادة المكتبة": "Kütüphane içeriğini düzenle", "هذه المكتبة مستقلة عن كتب خطط الدروس وعن نظام القرآن والتلاوات الحالي. الإصدار الحالي يفهرس المواد وروابطها؛ لا يستضيف الملفات ولا يتيح تنزيلها دون إعداد تخزين وترخيص مناسب.": "Bu kütüphane, ders planı kitaplarından ve mevcut Kur'ân/tilavet sisteminden bağımsızdır. Mevcut sürüm yalnızca içerikleri ve bağlantılarını dizinler; uygun depolama ve lisans ayarı yapılmadan dosya barındırmaz ve indirmeye izin vermez.", "ابحث في عنوان المادة أو المؤلف أو القارئ": "İçerik başlığı, yazar veya okuyucuda ara", "بحث المكتبة": "Kütüphanede ara", "نوع المادة": "İçerik türü", "كل الأنواع": "Tüm türler", "لا توجد مواد مطابقة": "Eşleşen içerik yok", "أضف أول كتاب أو منظومة أو مادة صوتية إلى الفهرس.": "Dizine ilk kitabı, manzumeyi veya sesli içeriği ekleyin.", "لم يوزّع المشرف مواد على نطاقك بعد.": "Yönetici henüz kapsamınıza içerik dağıtmadı.", "كتاب / مرجع": "Kitap / kaynak", "منظومة": "Manzume", "شرح صوتي": "Sesli şerh", "تلاوة قرآنية": "Kur'ân tilaveti", "قراءات وروايات": "Kıraat ve rivayetler", "درس مرئي": "Görüntülü ders", "مادة أخرى": "Diğer içerik", "مادة": "İçerik", "غير محدد — يحتاج تحقق": "Belirtilmemiş — doğrulanmalı", "ملكية عامة": "Kamu malı", "إذن إعادة نشر موثق": "Belgelenmiş yeniden yayın izni", "رابط خارجي فقط": "Yalnızca harici bağlantı", "مسودة": "Taslak", "منشور": "Yayında", "المكتبة العامة": "Genel kütüphane", "عام": "Genel", "رواية": "Rivayet", "المصدر": "Kaynak", "الحقوق": "Haklar", "الحقوق غير متحققة": "Haklar doğrulanmadı", "فتح المادة": "İçeriği aç", "صفحة المصدر": "Kaynak sayfası", "لا يوجد رابط صالح لهذه المادة.": "Bu içerik için geçerli bir bağlantı yok.", "لا تملك صلاحية إدارة المكتبة.": "Kütüphaneyi yönetme yetkiniz yok.", "لا تملك صلاحية تعديل هذه المادة.": "Bu içeriği düzenleme yetkiniz yok.", "لا تملك صلاحية الإضافة.": "Ekleme yetkiniz yok.", "عنوان المادة": "İçerik başlığı", "المؤلف / الناظم": "Yazar / nâzım", "القارئ / الشارح": "Okuyucu / şârih", "الرواية / الطريق (إن وجد)": "Rivayet / tarik (varsa)", "التصنيف العلمي": "İlmî tasnif", "مثال: التجويد، الفقه الشافعي، التفسير، العقيدة.": "Örnek: Tecvid, Şâfiî fıkhı, tefsir, akaid.", "وصف مختصر": "Kısa açıklama", "اسم المصدر": "Kaynak adı", "رابط صفحة المصدر": "Kaynak sayfası bağlantısı", "رابط فتح المادة": "İçeriği açma bağlantısı", "رابط مباشر أو صفحة قراءة/استماع. لا تضع رابطاً لملف لا تملك حق إعادة نشره.": "Doğrudan bağlantı veya okuma/dinleme sayfası. Yeniden yayın hakkına sahip olmadığınız bir dosyanın bağlantısını koymayın.", "حالة الترخيص": "Lisans durumu", "حالة النشر": "Yayın durumu", "نطاق التوزيع": "Dağıtım kapsamı", "المنطقة / المركز المستهدف": "Hedef bölge / merkez", "أدخل عنوان المادة.": "İçerik başlığını girin.", "أدخل اسم المصدر ورابط صفحة المصدر.": "Kaynak adını ve kaynak sayfası bağlantısını girin.", "رابط المصدر يجب أن يبدأ بـ https:// أو http://.": "Kaynak bağlantısı https:// veya http:// ile başlamalıdır.", "رابط المادة غير صالح.": "İçerik bağlantısı geçersiz.", "تحقق من الترخيص أولاً أو أبقِ المادة مسودة.": "Önce lisansı doğrulayın veya içeriği taslak olarak bırakın.", "حسابك غير مرتبط بمركز.": "Hesabınız bir merkeze bağlı değil.", "حسابك غير مرتبط بمنطقة.": "Hesabınız bir bölgeye bağlı değil.", "اختر منطقة ضمن نطاق إدارتك.": "Yönetiminiz kapsamındaki bir bölgeyi seçin.", "تم تحديث المادة": "İçerik güncellendi", "أُضيفت المادة إلى المكتبة": "İçerik kütüphaneye eklendi", "حذف مادة من المكتبة": "İçeriği kütüphaneden sil", "سيُحذف سجل الفهرسة فقط، ولن يُحذف الملف الموجود لدى المصدر.": "Yalnızca dizin kaydı silinir; kaynaktaki dosya silinmez.", "حُذفت المادة من الفهرس": "İçerik dizinden silindi"});
 var AL=/[\u0600-\u06FF]/, EX=Object.create(null), BK=Object.create(null);
 Object.keys(TR).forEach(function(k){ EX[k]=TR[k];
   if(k.length>=3){ var m=/[\u0600-\u06FF]+/.exec(k); if(m){ (BK[m[0]]=BK[m[0]]||[]).push({k:k,o:m.index}); } } });

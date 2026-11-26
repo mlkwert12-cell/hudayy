@@ -3,7 +3,7 @@
 ```
 hudayy/
 ├─ README_ar.md            ← هذا الفهرس
-├─ CHANGELOG.md            ← سجل الإصدارات (آخره v77)
+├─ CHANGELOG.md            ← سجل الإصدارات (آخره v79)
 ├─ VERSION                 ← رقم النسخة (مصدر واحد)؛ build.py يختمه في sw.js تلقائياً
 ├─ CLAUDE.md               ← (اختياري) يُولَّد محلياً بـ tools/gen_ai_knowledge.py؛ مُتجاهَل في git
 │
