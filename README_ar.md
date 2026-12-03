@@ -1,4 +1,4 @@
-# حلقات أنوار الهداية — فهرس المشروع
+# فرسان الأمة — فهرس المشروع
 
 ```
 hudayy/
@@ -10,8 +10,8 @@ hudayy/
 ├─ ── التطبيق (الواجهة) ──────────────────────────────────────────
 ├─ index.html              ← الناتج المنشور (لا يُعدَّل يدوياً؛ يُبنى من src/)
 ├─ build.py                ← python build.py  (و --check للتحقق، و --find اسم_دالة)؛ يدمج الشعارات من brand/ ويختم VERSION في sw.js
-├─ brand/                  ← الشعارات: logo-source.jpg (الأصل) · ui_logo · qr_logo · logo_second؛ تُولَّد الأيقونات منه بـ tools/make_brand.py
-├─ src/                    ← المصدر: manifest.json (ترتيب الأجزاء) · js/ (01…43 مرتّبة بترتيب التحميل، والكبير مقسوم _1 _2… + i18n) · css/ · index.template.html
+├─ brand/                  ← هوية «فرسان الأمة»: fursan_bg.jpg (الخلفية) · fursan_lockup_light/white · ui_logo · ui_logo_dark · qr_logo · wm_logo · زخرفة النجمة؛ تُولَّد من brand/source/fursan_logo.pdf بـ tools/make_fursan_brand.py
+├─ src/                    ← المصدر: manifest.json (ترتيب الأجزاء) · js/ (01…44 مرتّبة بترتيب التحميل، والكبير مقسوم _1 _2… + i18n) · css/ · index.template.html
 ├─ sw.js · install-check.html   ← عامل الخدمة (كاش + Push) وصفحة فحص التثبيت (النسخة من ملف VERSION، لا تعدّلها يدوياً)
 ├─ manifest.webmanifest · icon-192.png · icon-512.png (شفافتان لجزيئات شاشة البدء) · icon-app-192.png · icon-app-512.png (أيقونتا التثبيت: معتمتان وبـ«any maskable») · apple-touch-icon.png   ← PWA
 ├─ vercel.json             ← ترويسات الاستضافة: CSP مفروضة + HSTS + nosniff + منع التضمين...
@@ -34,7 +34,7 @@ hudayy/
 │   └─ migrations/         ← مولَّدة من database/run بـ tools/make_migrations.py
 │
 ├─ ── الأدوات ──────────────────────────────────────────────────
-├─ tools/                  ← make_brand · sync_db (+ db_pairs) · gen_probes · gen_ai_knowledge · make_migrations · make_sums · build_package · set_supabase · sri_pin
+├─ tools/                  ← make_fursan_brand · sync_db (+ db_pairs) · gen_probes · gen_ai_knowledge · make_migrations · make_sums · build_package · set_supabase · sri_pin
 │
 ├─ ── الجودة ───────────────────────────────────────────────────
 ├─ tests/
@@ -60,7 +60,7 @@ hudayy/
 | بناء الملف | `python build.py` |
 | تحقق من تطابق المصدر والناتج | `python build.py --check` |
 | بحث عن دالة (التعريف الأخير يسري) | `python build.py --find اسم` |
-| تغيير الشعار | استبدل `brand/logo-source.jpg` ثم `python tools/make_brand.py` ثم `python build.py` |
+| تغيير الشعار | ضع ملف PDF الجديد في `brand/source/fursan_logo.pdf` ثم `python tools/make_fursan_brand.py` ثم `python build.py` |
 | بعد تعديل أي ملف SQL مصدر | `python tools/sync_db.py` (ينسخ إلى `run/` ويولّد الترحيلات) |
 | الفحص الشامل | `python tests/verify_all.py` |
 | تشغيل الاختبارات | `for t in smoke views_smoke views_dev examiner viewas; do node tests/$t.js index.html; done` |

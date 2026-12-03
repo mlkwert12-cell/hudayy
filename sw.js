@@ -3,7 +3,7 @@ const VERSION = 'v79';
 const CACHE = 'anwar-' + VERSION;
 const FONTS = 'anwar-fonts';   // الخطوط: تُحفظ بشكل دائم ولا تُحذف مع تحديث النسخة
 const LIBS = 'anwar-libs';     // مكتبات CDN (Supabase وExcel…): تعمل دون اتصال بعد أول تحميل
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'wm.png'];
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-app-192.png', 'wm.png', 'brand/fursan_bg.jpg', 'brand/fursan_pattern_light.svg', 'brand/fursan_pattern_dark.svg'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return Promise.all(SHELL.map(function (u) { return c.add(u).catch(function () { /* ملف مفقود لا يُفشل التثبيت */ }); })); }).then(function () { return self.skipWaiting(); }));
@@ -62,12 +62,12 @@ self.addEventListener('fetch', function (e) {
 /* ===== إشعارات Web Push ===== */
 self.addEventListener('push', function (e) {
   var d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'حلقات أنوار الهداية', body: e.data ? e.data.text() : '' }; }
-  var title = d.title || 'حلقات أنوار الهداية';
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'فرسان الأمة', body: e.data ? e.data.text() : '' }; }
+  var title = d.title || 'فرسان الأمة';
   e.waitUntil(
     self.registration.showNotification(title, {
       body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag,
-      icon: 'icon-192.png', badge: 'icon-192.png', dir: 'rtl', lang: 'ar',
+      icon: 'icon-app-192.png', badge: 'icon-192.png', dir: 'rtl', lang: 'ar',
       vibrate: [200, 100, 200, 100, 400], data: { url: d.url || '' }
     }).then(function () { return self.clients.matchAll({ type: 'window' }); })
       .then(function (cs) { cs.forEach(function (c) { c.postMessage({ type: 'push' }); }); })

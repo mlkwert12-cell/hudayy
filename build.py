@@ -18,9 +18,10 @@ if '--find' in sys.argv:
 
 # وسم في المصدر -> ملف الصورة في brand/
 ASSETS = {
-    '{{LOGO_UI}}':     'brand/ui_logo.png',      # شعار الواجهة والشهادات والتقارير (--logo-img)
-    '{{LOGO_QR}}':     'brand/qr_logo.png',      # مركز رمز QR
-    '{{LOGO_SECOND}}': 'brand/logo_second.png',  # الشعار الثاني (أنوار الهداية) + العلامة المائية الافتراضية
+    '{{LOGO_UI}}':     'brand/ui_logo.png',      # رمز «فرسان الأمة» (كتاب+وردة) للأسطح الفاتحة (--logo-img)
+    '{{LOGO_QR}}':     'brand/qr_logo.png',      # مركز رمز QR (الرمز على أبيض)
+    '{{LOGO_UI_DARK}}': 'brand/ui_logo_dark.png', # نسخة الأسطح الفيروزية/الداكنة (الشريط الجانبي)
+    '{{LOGO_WM}}':     'brand/wm_logo.png',      # شعار «فرسان الأمة» كاملاً: علامة مائية افتراضية في الشهادات
 }
 def data_uri(rel):
     return 'data:image/png;base64,' + base64.b64encode((root/rel).read_bytes()).decode('ascii')
