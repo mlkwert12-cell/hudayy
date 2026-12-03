@@ -86,7 +86,7 @@ window.__hbErrs=[];
   --side:#106E6E; --side-ink:#F2FFFD; --side-dim:#CDEEEA; --side-on:rgba(255,255,255,.16); --side-line:rgba(201,240,240,.28);
   --gold:#99E6DE; --gold-deep:#20878D; --teal-deep:#01544E;
   --page-bg:linear-gradient(180deg,#DFEEEC 0,#F0F7F6 380px) #F0F7F6;
-  --pat-img:url('brand/fursan_pattern_light.svg'); --pat-op:.10; --logo-ui:var(--logo-img); --wm-op:.045;
+  --pat-img:url('brand/fursan_pattern_light.png'); --pat-op:.10; --logo-ui:var(--logo-img); --wm-op:.045;
   --hero-bg:linear-gradient(135deg,rgba(32,135,141,.78),rgba(1,84,78,.9)),var(--hero-photo) center 40%/cover,#106E6E;
   --hero-ink:#FFFFFF; --hero-ink-2:#CDEEEA; --hero-accent:#99E6DE; --hero-line:rgba(201,240,240,.3);
   --shadow:0 1px 2px rgba(1,60,56,.06),0 8px 22px rgba(1,60,56,.08); --overlay:rgba(2,28,26,.56);
@@ -101,7 +101,7 @@ window.__hbErrs=[];
   --side:#06302E; --side-ink:#E6FAF7; --side-dim:#9FC9C4; --side-on:rgba(153,230,222,.14); --side-line:rgba(153,230,222,.22);
   --gold:#99E6DE; --gold-deep:#99E6DE; --teal-deep:#01544E;
   --page-bg:linear-gradient(165deg,#0B3532 0%,#062B29 42%,#04211F 100%) #062B29;
-  --pat-img:url('brand/fursan_pattern_dark.svg'); --pat-op:.07; --logo-ui:var(--logo-img-dark); --wm-op:.05;
+  --pat-img:url('brand/fursan_pattern_dark.png'); --pat-op:.07; --logo-ui:var(--logo-img-dark); --wm-op:.05;
   --hero-bg:linear-gradient(135deg,rgba(16,110,110,.62),rgba(1,60,56,.9)),var(--hero-photo) center 40%/cover,#06302E;
   --hero-ink:#FFFFFF; --hero-ink-2:#B9E4DF; --hero-accent:#99E6DE; --hero-line:rgba(153,230,222,.28);
   --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 22px rgba(0,0,0,.28); --overlay:rgba(0,0,0,.62);
@@ -805,8 +805,8 @@ th{background:var(--accent-soft);color:var(--accent-strong);border-bottom:1px so
 <div id="bsp" aria-hidden="true"><div class="bsw"><div class="bst bs1">بسم الله الرحمن الرحيم</div><canvas id="bspc"></canvas><div class="bst bs2">فرسان الأمة</div><div class="bst bs3">للقرآن الكريم وعلومه</div><div class="bsl"><i></i></div></div></div>
 <style>
 #bsp{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(135deg,#20878D 0%,#106E6E 50%,#01544E 100%);transition:opacity .45s ease}
-#bsp:before{content:"";position:absolute;inset:0;opacity:.085;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%2399E6DE' stroke-width='1'%3E%3Crect x='17' y='17' width='38' height='38'/%3E%3Crect x='17' y='17' width='38' height='38' transform='rotate(45 36 36)'/%3E%3C/g%3E%3C/svg%3E");background-size:72px 72px;animation:bsdrift 26s linear infinite}
-@keyframes bsdrift{to{background-position:72px 72px}}
+#bsp:before{content:"";position:absolute;inset:0;opacity:.085;background-image:url("brand/fursan_pattern_dark.png");background-size:190px 190px;animation:bsdrift 26s linear infinite}
+@keyframes bsdrift{to{background-position:190px 190px}}
 
 #bsp.off{opacity:0;pointer-events:none}
 .bsw{position:relative;display:flex;flex-direction:column;align-items:center;transition:transform .55s cubic-bezier(.2,.7,.2,1)}

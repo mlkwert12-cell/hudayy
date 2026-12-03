@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#04403F">
+<script>
+/* الوضع (فاتح/داكن) يُضبط قبل أول رسم: المحفوظ ← تفضيل النظام. هوية التطبيق واحدة: «فرسان الأمة». */
+(function(){
+  var H=document.documentElement, t=null;
+  try{t=localStorage.getItem('hb_theme');}catch(e){}
+  var stored=(t==='dark'||t==='light');
+  if(!stored)t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
+  var META={light:'#106E6E',dark:'#06302E'};
+  function paintMeta(){try{var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',META[H.getAttribute('data-theme')==='dark'?'dark':'light']);}catch(e){}}
+  H.setAttribute('data-theme',t);
+  window.__hbTheme={paintMeta:paintMeta};
+  paintMeta();
+  if(!stored&&window.matchMedia){try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(e){
+    var s2=null;try{s2=localStorage.getItem('hb_theme');}catch(x){}
+    if(s2!=='dark'&&s2!=='light'){H.setAttribute('data-theme',e.matches?'dark':'light');paintMeta();}});}catch(e){}}
+})();
+</script>
+<script>
+/* التقاط الأخطاء مبكراً لتُرسل للدعم عند الطلب */
+window.__hbErrs=[];
+(function(){
+  function add(kind,msg,src){
+    try{
+      window.__hbErrs.push({t:new Date().toISOString(),k:kind,m:String(msg||'').slice(0,400),s:String(src||'').slice(0,200)});
+      if(window.__hbErrs.length>12)window.__hbErrs.shift();
+      window.dispatchEvent(new CustomEvent('hb-error'));
+    }catch(e){}
+  }
+  window.__hbAddErr=add;
+  window.addEventListener('error',function(e){
+    if(e&&e.target&&e.target!==window)return; // أخطاء تحميل الموارد تُتجاهل
+    add('error',e.message,(e.filename||'')+':'+(e.lineno||''));
+  });
+  window.addEventListener('unhandledrejection',function(e){
+    var r=e&&e.reason;add('promise',(r&&r.message)||r,'');
+  });
+})();
+</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-app-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="فرسان الأمة">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>فرسان الأمة — للقرآن الكريم وعلومه</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" media="print" onload="this.media='all'" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Amiri+Quran&display=swap">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Amiri+Quran&display=swap"></noscript>
+<style>{{CSS}}</style>
+<style id="rpcss">
+.rp{max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:14px;color:var(--ink)}
+.rp-h{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:2px solid var(--accent);padding-bottom:10px}
+.rp-h h2{font-family:var(--f-display);font-size:22px;margin:0}
+.rp-h small{display:block;color:var(--ink-2)}
+.rp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.rp-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface)}
+.rp-box small{display:block;color:var(--ink-2);font-size:12px}
+.rp-box b{font-family:var(--f-display);font-size:22px;font-variant-numeric:tabular-nums}
+.rp h3{font-family:var(--f-display);font-size:16px;margin:0 0 6px}
+.rp table{width:100%;border-collapse:collapse;font-size:13px}
+.rp th,.rp td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:start}
+.rp th{color:var(--ink-2);font-weight:600}
+.rp td.n,.rp th.n{text-align:end;font-variant-numeric:tabular-nums}
+.rp-note{border-inline-start:3px solid var(--accent);padding:4px 10px;margin:6px 0;background:var(--surface-2)}
+.rp-note small{color:var(--ink-2)}
+.rp-foot{font-size:12px;color:var(--ink-2);text-align:center}
+.cert{background:#FFFFFF;color:#12222A;border:4px double #04403F;outline:1px solid #9C8247;outline-offset:-12px;
+  border-radius:6px;padding:48px 130px;text-align:center;width:100%;max-width:1123px;aspect-ratio:297/210;box-sizing:border-box;justify-content:center;position:relative;margin:0 auto;
+  font-family:var(--f-body,'Cairo'),system-ui,'Segoe UI',Tahoma,sans-serif;display:flex;flex-direction:column;gap:10px}
+.cert .c-org{font-family:var(--f-display,'Cairo'),sans-serif;font-size:18px;color:#04403F}
+.cert .c-t{font-family:var(--f-display,'Cairo'),sans-serif;font-size:34px;margin:4px 0;color:#12222A;line-height:1.3}
+.cert .c-n{font-family:var(--f-display,'Cairo'),sans-serif;font-size:30px;color:#9C8247;
+  border-bottom:1px solid #D6E0DE;padding:4px 20px;align-self:center;line-height:1.4}
+.cert p{margin:0;font-size:16px;line-height:1.9;color:#12222A}
+.cert .c-logo{position:absolute;width:100px;height:122px;object-fit:contain}
+.cert .c-l1{top:26px;right:26px}.cert .c-l2{top:26px;left:26px}
+.cert .c-wm{position:absolute;left:50%;top:50%;width:58%;max-width:520px;transform:translate(-50%,-50%);opacity:.09;pointer-events:none;z-index:0}
+.cert > *:not(.c-logo):not(.c-wm){position:relative;z-index:1}
+@media print{.cert{width:297mm;max-width:none;border-radius:0;break-inside:avoid}}
+.cert .c-f{display:flex;justify-content:space-between;gap:12px;margin-top:20px;font-size:13px;color:#4B5E67;flex-wrap:wrap}
+</style>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<style id="anwar-video-cert-styles">
+.vc-wrap{display:grid;gap:16px}
+.vc-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.vc-toolbar select{min-width:220px;max-width:100%}
+.vc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;align-items:start}
+.vc-cv{display:block;width:100%;max-width:420px;height:auto;margin:0 auto;border-radius:14px;border:1px solid var(--line);box-shadow:var(--shadow);background:#FFFFFF}
+.vc-cap{text-align:center;margin:8px 0 0;font-weight:700;color:var(--ink-2)}
+.vc-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;justify-content:center}
+.vc-empty,.vc-note{color:var(--ink-2);text-align:center;padding:14px}
+.vc-prog{height:8px;background:var(--accent-soft);border-radius:8px;margin:10px auto 0;max-width:420px;overflow:hidden}
+.vc-prog i{display:block;height:100%;width:0;background:var(--accent)}
+</style>
+<style id="anwar-edit12-styles">
+/* قائمة النقاط الثلاث: منسدلة من الأعلى لليمين */
+#topMenu{display:none}
+@media (max-width:860px){
+  #topMenu{display:inline-flex;align-items:center;justify-content:center}
+  body.is-student #topMenu{display:none!important}
+}
+.dd-back{position:fixed;inset:0;z-index:59;background:rgba(8,20,22,.18)}
+.dd-menu{position:fixed;right:8px;left:auto;z-index:60;width:min(86vw,320px);overflow-y:auto;overscroll-behavior:contain;
+  background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);
+  padding:6px;transform-origin:top right;animation:ddIn .16s ease-out}
+@keyframes ddIn{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}
+.dd-grp{display:flex;flex-direction:column;gap:2px;padding:4px 0;border-top:1px solid var(--line)}
+.dd-grp:first-child{border-top:0}
+.dd-h{font-size:12px;font-weight:700;color:var(--ink-2);padding:6px 10px 2px}
+.dd-menu button{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:none;border:0;color:inherit;
+  font:inherit;font-size:14px;padding:10px;border-radius:9px;cursor:pointer}
+.dd-menu button:hover,.dd-menu button:focus-visible{background:var(--accent-soft)}
+.dd-menu button[aria-current="page"]{background:var(--side-on);font-weight:700}
+.dd-menu button svg{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.dd-special{background:var(--amber-soft);border-radius:10px;border-top:0;margin-top:6px}
+.dd-special .dd-h{color:var(--amber)}
+@media (prefers-reduced-motion:reduce){.dd-menu{animation:none}}
+/* كل الموظفين */
+.staffbar .tabs{flex-wrap:wrap}
+/* صفحة الطالب */
+.ed-card{margin-top:10px}
+.ed-readme{margin:0 0 10px}
+.yt-wrap{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
+#ytBox,#ytBox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
+.vbtn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.vbtn[aria-current="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.vbtn small{font-size:10px;opacity:.8}
+.vmap{display:grid;gap:8px}
+.vrow2{display:grid;grid-template-columns:1fr auto 84px;gap:8px;align-items:center}
+.vrow{display:grid;grid-template-columns:1fr 84px 84px;gap:8px;align-items:center}
+</style>
+<style id="anwar-offline-styles">
+.off-badge{position:fixed;inset-inline-start:10px;bottom:84px;z-index:45;border:0;border-radius:999px;padding:7px 12px;font:inherit;font-size:12px;font-weight:700;color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25);cursor:pointer}
+.off-badge.off{background:#8a5a00}.off-badge.wait{background:#04403F}.off-badge.bad{background:#b3261e}
+@media (min-width:861px){.off-badge{bottom:16px}}
+</style>
+</head>
+<!-- ✅ نهاية الجزء 1 من 20 (بعد التحقق) -->
+    <!-- ✅ بداية الجزء 2 من 20 -->
+<body>
+<script>
+/* حارس الإقلاع: إن لم يكتمل الفتح مرتين متتاليتين (تجمّد/انهيار) يفتح التطبيق في الوضع الآمن
+   (بلا لقطة محفوظة ولا نصوص/ألوان مخصصة) فيدخل صاحب الحساب ويصلح الإعداد المعطوب. يمكن فرضه بـ ?safe=1 */
+(function(){var k='hb_boot_try',c=0;try{c=+localStorage.getItem(k)||0;}catch(e){}
+  var q=/[?&]safe=1(&|$)/.test(location.search||'');
+  window.__HB_SAFE=q||c>=2; window.__HB_SAFE_AUTO=!q&&c>=2;
+  try{localStorage.setItem(k,String(c+1));}catch(e){}
+  setTimeout(function(){try{localStorage.removeItem(k);}catch(e){}},5000);   /* لا يعمل إن تجمّدت الصفحة، فيبقى العدّاد */
+})();
+</script>
+<div id="bsp" aria-hidden="true"><div class="bsw"><div class="bst bs1">بسم الله الرحمن الرحيم</div><canvas id="bspc"></canvas><div class="bst bs2">فرسان الأمة</div><div class="bst bs3">للقرآن الكريم وعلومه</div><div class="bsl"><i></i></div></div></div>
+<style>
+#bsp{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(135deg,#20878D 0%,#106E6E 50%,#01544E 100%);transition:opacity .45s ease}
+#bsp:before{content:"";position:absolute;inset:0;opacity:.085;background-image:url("brand/fursan_pattern_dark.png");background-size:190px 190px;animation:bsdrift 26s linear infinite}
+@keyframes bsdrift{to{background-position:190px 190px}}
+
+#bsp.off{opacity:0;pointer-events:none}
+.bsw{position:relative;display:flex;flex-direction:column;align-items:center;transition:transform .55s cubic-bezier(.2,.7,.2,1)}
+#bsp.off .bsw{transform:scale(1.1)}
+#bspc{display:block}
+.bst{font-family:"Cairo","Noto Kufi Arabic",system-ui,sans-serif;text-align:center;color:#fff;opacity:0;transform:translateY(10px);animation:bsin .75s cubic-bezier(.2,.7,.2,1) forwards;white-space:nowrap}
+.bs1{color:#99E6DE;font-size:var(--f1,15px);font-weight:500;animation-delay:1.55s}
+.bs2{font-size:var(--f2,24px);font-weight:900;animation-delay:1.85s;text-shadow:0 2px 16px rgba(0,0,0,.4)}
+.bs3{color:#bfe6df;font-size:var(--f3,14px);font-weight:500;animation-delay:2.15s}
+.bsl{width:var(--bw,200px);height:3px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden;margin-top:18px;opacity:0;animation:bsin .5s ease 2s forwards}
+.bsl i{display:block;height:100%;width:100%;border-radius:3px;background:linear-gradient(270deg,#20878D,#99E6DE);transform-origin:right center;transform:scaleX(0);animation:bsbar 3s cubic-bezier(.25,.6,.3,1) 2s forwards}
+@keyframes bsin{to{opacity:1;transform:none}}
+@keyframes bsbar{to{transform:scaleX(.9)}}
+@media (prefers-reduced-motion:reduce){.bst,.bsl{animation:none;opacity:1;transform:none}.bsl i{animation:none;transform:scaleX(.9)}#bsp:before{animation:none}}
+</style>
+<script>
+/* شاشة البدء: خلفية هندسية إسلامية، الجزيئات تتجمّع في ميدالية الشعار بأشعة وحلقة تقدّم ذهبية، ثم يظهر الاسم، ويدخل التطبيق */
+(function(){
+  var T0=Date.now(),MIN=3400,hidden=false,raf=0,want=false,el=document.getElementById('bsp'),cv=document.getElementById('bspc');
+  function kill(){ if(hidden)return; hidden=true; if(el)el.classList.add('off'); setTimeout(function(){ cancelAnimationFrame(raf); if(el&&el.parentNode)el.parentNode.removeChild(el); },560); }
+  var anim=false, tReady=2.5;                               /* لا نخرج قبل أن يتضح الشعار والاسم */
+  window.__splash={ active:function(){return !hidden;}, done:function(){ want=true; if(!anim)fin(); } };
+  setTimeout(kill,12000);                                   /* شبكة أمان */
+  if(!cv||!cv.getContext){ return; }
+  var reduce=false; try{ reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+  var S=Math.round(Math.min(window.innerWidth*0.58,290,window.innerHeight*0.3)), W=Math.round(S*1.6), dpr=Math.min(window.devicePixelRatio||1,2);
+  cv.width=W*dpr; cv.height=W*dpr; cv.style.width=W+'px'; cv.style.height=W+'px';
+  try{ var st=el.style; st.setProperty('--f1',Math.round(S*.068)+'px'); st.setProperty('--f2',Math.round(S*.105)+'px'); st.setProperty('--f3',Math.round(S*.058)+'px'); st.setProperty('--bw',Math.round(S*.95)+'px');
+    el.querySelector('.bs1').style.marginBottom=(-Math.round(S*.05))+'px'; el.querySelector('.bs2').style.marginTop=(-Math.round(S*.05))+'px'; }catch(e){}
+  var ctx=cv.getContext('2d'), img=new Image(), big=new Image(), bigOk=false;      /* img (192) سريعة لبدء الجزيئات فوراً، big (512) تُحمَّل بالخلفية لحدّة الشعار النهائي */
+  big.onload=function(){ bigOk=true; };
+  big.src='icon-512.png';
+  function fin(){ if(want){ var w=900-(Date.now()-T0); if(w>0)setTimeout(kill,w); else kill(); } }
+  img.onload=function(){
+    var N=112,oc=document.createElement('canvas'); oc.width=oc.height=N;
+    var o=oc.getContext('2d'); o.drawImage(img,0,0,N,N);
+    var px,P=[],i,x,y,k,rs=7;
+    try{ px=o.getImageData(0,0,N,N).data; }catch(e){ ctx.drawImage(img,(W-S)/2*dpr,(W-S)/2*dpr,S*dpr,S*dpr); anim=false; fin(); return; }
+    function rnd(){ rs=(rs*16807)%2147483647; return rs/2147483647; }
+    for(y=0;y<N;y+=2)for(x=0;x<N;x+=2){
+      k=(y*N+x)*4; if(px[k+3]<140)continue;
+      var hx=(x/N-.5)*S, hy=(y/N-.5)*S, r=Math.sqrt(hx*hx+hy*hy), a=Math.atan2(hy,hx);
+      P.push({r:r,a:a,c:'rgb('+px[k]+','+px[k+1]+','+px[k+2]+')',rot:(rnd()-.5)*4.2,ex:.6+rnd()*2.2,dl:rnd()*.3,w:.6+rnd()*1.6,ph:rnd()*6.28,s:S/N*2*(.8+rnd()*.7)});
+    }
+    var C=W/2, GA=1.6, FA=.5, GOLD='#99E6DE', TICK='#C8F0F0', PI=Math.PI;
+    var lg=document.createElement('canvas'); lg.width=lg.height=Math.round(S*dpr); var lx=lg.getContext('2d');
+    function ease(t){ t=t<0?0:t>1?1:t; return t*t*(3-2*t); }
+    /* تدرجات تُبنى مرة واحدة */
+    var rayG=ctx.createRadialGradient(0,0,S*.45,0,0,W/2); rayG.addColorStop(0,'rgba(255,255,255,.9)'); rayG.addColorStop(1,'rgba(255,255,255,0)');
+    var disc=ctx.createRadialGradient(C,C-S*.12,S*.05,C,C,S*.52); disc.addColorStop(0,'#fffef8'); disc.addColorStop(1,'#f1e7cc');
+    function logoLayer(t){                                    /* الشعار + لمعان يمرّ على سطحه */
+      var L=lg.width, src=bigOk?big:img; lx.clearRect(0,0,L,L); lx.globalCompositeOperation='source-over'; lx.drawImage(src,0,0,L,L);
+      lx.globalCompositeOperation='source-atop';
+      var ph=((t-GA-.3)%2.4)/1.4, pos=(ph*1.9-.45)*L;
+      if(ph>=0&&ph<=1.1){
+        var g=lx.createLinearGradient(pos-L*.22,0,pos+L*.22,L*.5);
+        g.addColorStop(0,'rgba(255,255,255,0)'); g.addColorStop(.5,'rgba(255,255,255,.6)'); g.addColorStop(1,'rgba(255,255,255,0)');
+        lx.fillStyle=g; lx.fillRect(0,0,L,L);
+      }
+      lx.globalCompositeOperation='source-over';
+    }
+    /* عناصر إسلامية: نجمة ثمانية (خاتم) = مربعان متداخلان، وهلال */
+    function khatam(cx,cy,r,rot,fill){ var i,a,rd; ctx.beginPath(); for(i=0;i<16;i++){ rd=(i%2)?r*.7654:r; a=rot+i*PI/8-PI/2; if(i)ctx.lineTo(cx+Math.cos(a)*rd,cy+Math.sin(a)*rd); else ctx.moveTo(cx+Math.cos(a)*rd,cy+Math.sin(a)*rd); } ctx.closePath(); if(fill)ctx.fill(); else ctx.stroke(); }
+    function gStar(cx,cy,r,a,rot){ ctx.globalAlpha=a; ctx.fillStyle=GOLD; khatam(cx,cy,r,rot,1); ctx.fillStyle='#fff7d6'; khatam(cx,cy,r*.4,rot+PI/8,1); }
+    function crescent(cx,cy,r,a,rot){ var d=r*.42, ri=r*.86, x=(d*d+r*r-ri*ri)/(2*d), y=Math.sqrt(Math.max(0,r*r-x*x));
+      ctx.save(); ctx.translate(cx,cy); ctx.rotate(rot); ctx.globalAlpha=a; ctx.fillStyle=GOLD; ctx.beginPath();
+      ctx.arc(0,0,r,Math.atan2(-y,x),Math.atan2(y,x),true); ctx.arc(d,0,ri,Math.atan2(y,x-d),Math.atan2(-y,x-d),false); ctx.closePath(); ctx.fill(); ctx.restore(); }
+    function frame(){
+      if(hidden)return;
+      var t=(Date.now()-T0)/1000, j,p,rr,aa,xx,yy,sh;
+      ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,W);
+      var d=reduce?0:1-ease(t/GA);                            /* 1 متفكك ← 0 مجتمع */
+      var im=reduce?1:ease((t-GA)/FA);                        /* ظهور الصورة الحادّة */
+      var ap=reduce?1:ease(t/.9);                             /* ظهور الزخارف */
+      /* أشعة تدور ببطء خلف الميدالية */
+      if(ap>0){ ctx.save(); ctx.translate(C,C); ctx.rotate(reduce?0:t*.07); ctx.fillStyle=rayG; ctx.globalAlpha=.1*ap;
+        for(j=0;j<16;j++){ ctx.rotate(PI/8); ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(W*.52,-W*.045); ctx.lineTo(W*.52,W*.045); ctx.closePath(); ctx.fill(); } ctx.restore(); }
+      /* هالة ضوئية تنبض */
+      var hal=ap*(.8+(reduce?0:.2*Math.sin(t*3)));
+      var gr=ctx.createRadialGradient(C,C,S*.3,C,C,S*.82); gr.addColorStop(0,'rgba(60,190,175,'+(.36*hal)+')'); gr.addColorStop(.6,'rgba(153,230,222,'+(.12*hal)+')'); gr.addColorStop(1,'rgba(60,190,175,0)');
+      ctx.globalAlpha=1; ctx.fillStyle=gr; ctx.fillRect(0,0,W,W);
+      /* حلقتان زخرفيتان (نجمة ثمانية) تدوران في اتجاهين */
+      ctx.globalAlpha=.4*ap; ctx.strokeStyle=GOLD; ctx.lineWidth=1.2; khatam(C,C,S*.76,t*.16,0); khatam(C,C,S*.76,-t*.16+PI/8,0);
+      /* تدريجات الميناء + حلقة التقدّم الذهبية */
+      ctx.globalAlpha=.55*ap; ctx.strokeStyle=TICK; ctx.lineWidth=1.2; ctx.beginPath();
+      for(j=0;j<72;j++){ var ta=j*PI/36+(reduce?0:t*.12), r0=S*.60, r1=r0+(j%6===0?S*.035:S*.017); ctx.moveTo(C+Math.cos(ta)*r0,C+Math.sin(ta)*r0); ctx.lineTo(C+Math.cos(ta)*r1,C+Math.sin(ta)*r1); } ctx.stroke();
+      var pr=reduce?1:Math.min(1,t/(MIN/1000)); ctx.lineCap='round'; ctx.lineWidth=3.2; ctx.globalAlpha=ap;
+      ctx.strokeStyle='rgba(255,255,255,.13)'; ctx.beginPath(); ctx.arc(C,C,S*.575,0,PI*2); ctx.stroke();
+      ctx.strokeStyle=GOLD; ctx.beginPath();
+      if(want||pr<1||reduce){ ctx.arc(C,C,S*.575,-PI/2,-PI/2+PI*2*ease(pr)); }   /* يملأ الدائرة مع الزمن */
+      else { ctx.arc(C,C,S*.575,t*3,t*3+1.2); }                                   /* انتظار الشبكة: قوس يدور */
+      ctx.stroke(); ctx.lineCap='butt';
+      /* ميدالية الشعار */
+      if(im>0){ ctx.globalAlpha=im; ctx.fillStyle=disc; ctx.beginPath(); ctx.arc(C,C,S*.52,0,PI*2); ctx.fill();
+        ctx.strokeStyle=GOLD; ctx.lineWidth=2.6; ctx.beginPath(); ctx.arc(C,C,S*.527,0,PI*2); ctx.stroke(); }
+      /* الجزيئات */
+      if(im<1){
+        for(j=0;j<P.length;j++){
+          p=P[j]; var dd=Math.max(0,Math.min(1,(d-p.dl*(d<1?.5:0))/(1-p.dl*.5))); dd=ease(dd);
+          rr=p.r*(1-dd)+p.r*p.ex*dd+dd*S*.14*p.ex; aa=p.a+p.rot*dd;
+          sh=Math.sin(t*p.w*2+p.ph)*(.9+dd*8);
+          xx=C+Math.cos(aa)*rr+sh*.7; yy=C+Math.sin(aa)*rr+Math.cos(t*p.w*1.7+p.ph)*(.7+dd*7)*.8;
+          ctx.globalAlpha=(1-.35*dd)*(1-im); ctx.fillStyle=p.c;
+          var z=p.s*(1-.35*dd); ctx.fillRect(xx,yy,z,z);
+        }
+      }
+      /* الشعار الحادّ بميلان خفيف */
+      if(im>0){
+        logoLayer(t);
+        var th=reduce?0:.3*Math.sin((t-GA)*1.25)*Math.min(1,(t-GA)/.8), cs=Math.cos(th), sn=Math.sin(th), f=S*2.6, L=lg.width, n=Math.ceil(S/2), sw=L/n;
+        ctx.globalAlpha=im;
+        var pulse=reduce?1:1+.01*Math.sin(t*2.4);
+        for(i=0;i<n;i++){
+          var X=(i+.5)/n*S-S/2, Z=X*sn, sc=f/(f+Z)*pulse;
+          ctx.drawImage(lg,i*sw,0,sw+.5,L, C+X*cs*sc-(S/n)*cs*sc/2-.3, C-S*sc/2, (S/n)*cs*sc+.9, S*sc);
+        }
+        /* نجوم وأهلّة ذهبية تدور حول الحلقة */
+        if(!reduce){ for(j=0;j<8;j++){ var ang=j*.8+t*.35, tw=Math.sin(t*3+j*1.7); if(tw>0.2){ var sx=C+Math.cos(ang)*S*.68, sy=C+Math.sin(ang)*S*.68, sr=3.5+tw*7;
+          if(j%4===2) crescent(sx,sy,sr*1.25,im*tw,ang+1.57); else gStar(sx,sy,sr,im*tw,t*.6+j); } } }
+      }
+      ctx.globalAlpha=1;
+      if(want&&t*1000>=MIN&&t>=tReady){ anim=false; kill(); return; }
+      if(!reduce||t<1)raf=requestAnimationFrame(frame); else { anim=false; fin(); }
+    }
+    anim=true; frame();
+  };
+  img.onerror=function(){ anim=false; fin(); };
+  img.src='icon-192.png';
+})();
+</script>
+<div class="shell" id="shell">
+  <aside class="side" aria-label="التنقل الرئيسي">
+    <button type="button" class="side-toggle noprint" id="sideToggle" aria-label="طي القائمة" title="طي / فتح القائمة">☰</button>
+    <div class="brand">
+      <i class="logo" role="img" aria-label="شعار فرسان الأمة"></i>
+      <div><b id="brandName">فرسان الأمة</b><span id="brandSub">للقرآن الكريم وعلومه</span></div>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="foot" id="sideFoot"></div>
+  </aside>
+  <div class="work">
+    <div class="top noprint">
+      <button type="button" id="topBack" data-act="back" aria-label="رجوع" title="رجوع"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <i class="logo logo-top" role="img" aria-label="شعار فرسان الأمة"></i>
+      <div class="gsearch">
+        <svg class="si" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <input id="gq" type="search" autocomplete="off" placeholder="بحث شامل: طالب، معلم، كتاب، حصة، شهادة" aria-label="بحث شامل">
+        <div class="gres" id="gres"></div>
+      </div>
+      <select id="yearSel" aria-label="السنة الدراسية"></select>
+      <span class="chip" id="modeChip">جارٍ التحميل</span>
+      <button type="button" class="ibtn notif-bell" id="notifBell" data-act="openNotifs" aria-label="الإشعارات" title="الإشعارات">
+        <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/>
+          <path d="M10.3 21a1.94 1.94 0 003.4 0"/>
+        </svg>
+        <span class="notif-count" id="notifCount" hidden>0</span>
+      </button>
+      <button type="button" class="ibtn" id="topTheme" aria-label="تبديل الوضع الليلي/النهاري" title="ليلي / نهاري"><span id="themeIco" style="font-size:18px;line-height:1">🌙</span></button>
+      <button type="button" class="ibtn" id="topInstall" aria-label="تثبيت التطبيق" title="تثبيت التطبيق" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></svg>
+      </button>
+      <button type="button" class="ibtn" id="topLogout" data-act="logout" aria-label="تسجيل الخروج" title="تسجيل الخروج">
+        <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+      </button>
+    </div>
+    <div id="banner"></div>
+    <main id="main"></main>
+  </div>
+</div>
+<div id="mroot"></div>
+<nav class="tabbar noprint" id="tabbar" aria-label="التنقل السريع"></nav>
+<div id="toast" role="status" aria-live="polite"><span></span></div>
+<div id="authroot"></div>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>{{JS}}</script>
+<script>{{I18N}}</script>
+<script>
+(function(){
+  if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
+    window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
+  }
+  var dp=null,btn=function(){return document.getElementById('topInstall');};
+  var standalone=window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  window.addEventListener('beforeinstallprompt',function(e){
+    e.preventDefault();dp=e;var b=btn();if(b&&!standalone)b.hidden=false;
+  });
+  window.addEventListener('appinstalled',function(){dp=null;var b=btn();if(b)b.hidden=true;});
+  document.addEventListener('click',function(ev){
+    var b=ev.target.closest&&ev.target.closest('#topInstall');if(!b)return;
+    if(dp){dp.prompt();dp.userChoice.then(function(){dp=null;b.hidden=true;});}
+  });
+  // iOS: لا يوجد beforeinstallprompt، نُظهر الزر مع تعليمات
+  var ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  if(ios&&!standalone){
+    window.addEventListener('load',function(){
+      var b=btn();if(!b)return;b.hidden=false;
+      b.addEventListener('click',function(){alert('للتثبيت على الآيفون: اضغط زر المشاركة في سفاري ثم «إضافة إلى الشاشة الرئيسية».');});
+    });
+  }
+})();
+</script>
+<script>
+(function(){
+  var sh=document.getElementById('shell'), b=document.getElementById('sideToggle'); if(!sh||!b) return;
+  try{ if(localStorage.getItem('sideCollapsed')==='1') sh.classList.add('collapsed'); }catch(e){}
+  b.addEventListener('click',function(){
+    var c=sh.classList.toggle('collapsed'); try{localStorage.setItem('sideCollapsed',c?'1':'0');}catch(e){}
+  });
+})();
+</script>
+<script>
+(function(){
+  var b=document.getElementById('topTheme'),ic=document.getElementById('themeIco');if(!b)return;
+  function isDark(){var t=document.documentElement.getAttribute('data-theme');
+    return t?t==='dark':!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);}
+  function paint(){var d=isDark();ic.textContent=d?'☀️':'🌙';
+    if(window.__hbTheme)window.__hbTheme.paintMeta();}
+  b.addEventListener('click',function(){
+    var t=isDark()?'light':'dark';document.documentElement.setAttribute('data-theme',t);
+    try{localStorage.setItem('hb_theme',t);}catch(e){}paint();
+  });
+  paint();
+})();
+</script>
+</body>
+</html>

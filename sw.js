@@ -1,9 +1,9 @@
 /* غيّر رقم النسخة عند كل رفع جديد ليصل التحديث للمستخدمين */
-const VERSION = 'v79';
+const VERSION = 'v81';
 const CACHE = 'anwar-' + VERSION;
 const FONTS = 'anwar-fonts';   // الخطوط: تُحفظ بشكل دائم ولا تُحذف مع تحديث النسخة
 const LIBS = 'anwar-libs';     // مكتبات CDN (Supabase وExcel…): تعمل دون اتصال بعد أول تحميل
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-app-192.png', 'wm.png', 'brand/fursan_bg.jpg', 'brand/fursan_pattern_light.svg', 'brand/fursan_pattern_dark.svg'];
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-app-192.png', 'wm.png', 'brand/fursan_bg.jpg', 'brand/fursan_pattern_light.png', 'brand/fursan_pattern_dark.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return Promise.all(SHELL.map(function (u) { return c.add(u).catch(function () { /* ملف مفقود لا يُفشل التثبيت */ }); })); }).then(function () { return self.skipWaiting(); }));

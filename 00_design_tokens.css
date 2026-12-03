@@ -1,0 +1,50 @@
+/* ==========================================================================
+   رموز التصميم (Design Tokens) — هوية «فرسان الأمة»
+   --------------------------------------------------------------------------
+   المصدر: brand/source/fursan_logo.pdf + brand/fursan_bg.jpg (قيم مأخوذة من بكسلاتها):
+     تدرج الخلفية الفيروزي #20878D ← #106E6E ← #01544E · أكوا الوردة #99E6DE / #C8F0F0 · أخضر الشعار #009632 / #0F7D49
+   الوضع بالسمة data-theme (light | dark) على <html>، وتُضبط مبكراً في <head>.
+   أسماء المتغيرات القديمة (--bg, --surface, --accent ...) باقية كي تلتقطها كل المكوّنات الحالية.
+   ========================================================================== */
+:root{
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; --sp-6:32px;
+  --ease:cubic-bezier(.2,.7,.2,1); --dur-1:.14s; --dur-2:.24s;
+  --tap:44px; --focus:var(--accent);
+  --f-display:'Cairo','Noto Kufi Arabic',system-ui,sans-serif;
+  --f-body:'Cairo','IBM Plex Sans Arabic',system-ui,'Segoe UI',Tahoma,sans-serif;
+  --r-xs:6px; --r-sm:8px; --r-md:12px; --r-card:18px; --r-lg:22px; --r-btn:12px; --r-input:12px; --r-pill:999px; --bw:1px;
+  --logo-img:url('{{LOGO_UI}}'); --logo-img-dark:url('{{LOGO_UI_DARK}}');
+  --logo-w:54px; --logo-h:34px; --logo-brand-w:84px; --logo-brand-h:52px;
+  --wm-img:url('wm.png'); --pat-w:clamp(110px,13vw,150px);
+  --hero-photo:url('brand/fursan_bg.jpg');
+}
+:root,:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#F0F7F6; --surface:#FFFFFF; --surface-2:#E7F1F0; --ink:#0A2B2A; --ink-2:#4A6867; --line:#D2E3E1;
+  --brand:#20878D; --brand-2:#99E6DE;
+  --accent:#0E6E6B; --accent-ink:#FFFFFF; --accent-soft:#DAF2EF; --accent-strong:#0A5654;
+  --s2:#0F7D49; --amber:#946510; --amber-soft:#FBF0D2;
+  --good:#12803F; --good-soft:#DDF3E4; --bad:#B93A30; --bad-soft:#FBE7E4; --on-status:#FFFFFF;
+  --side:#106E6E; --side-ink:#F2FFFD; --side-dim:#CDEEEA; --side-on:rgba(255,255,255,.16); --side-line:rgba(201,240,240,.28);
+  --gold:#99E6DE; --gold-deep:#20878D; --teal-deep:#01544E;
+  --page-bg:linear-gradient(180deg,#DFEEEC 0,#F0F7F6 380px) #F0F7F6;
+  --pat-img:url('brand/fursan_pattern_light.png'); --pat-op:.10; --logo-ui:var(--logo-img); --wm-op:.045;
+  --hero-bg:linear-gradient(135deg,rgba(32,135,141,.78),rgba(1,84,78,.9)),var(--hero-photo) center 40%/cover,#106E6E;
+  --hero-ink:#FFFFFF; --hero-ink-2:#CDEEEA; --hero-accent:#99E6DE; --hero-line:rgba(201,240,240,.3);
+  --shadow:0 1px 2px rgba(1,60,56,.06),0 8px 22px rgba(1,60,56,.08); --overlay:rgba(2,28,26,.56);
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#04211F; --surface:#0A2E2C; --surface-2:#103B39; --ink:#E6FAF7; --ink-2:#9CC2BE; --line:#1E4A47;
+  --brand:#20878D; --brand-2:#99E6DE;
+  --accent:#5FD8CC; --accent-ink:#04211F; --accent-soft:#0F3F3C; --accent-strong:#99E6DE;
+  --s2:#6FD39A; --amber:#E7C27A; --amber-soft:#3A3018;
+  --good:#6FD39A; --good-soft:#124030; --bad:#F1928A; --bad-soft:#40201D; --on-status:#04211F;
+  --side:#06302E; --side-ink:#E6FAF7; --side-dim:#9FC9C4; --side-on:rgba(153,230,222,.14); --side-line:rgba(153,230,222,.22);
+  --gold:#99E6DE; --gold-deep:#99E6DE; --teal-deep:#01544E;
+  --page-bg:linear-gradient(165deg,#0B3532 0%,#062B29 42%,#04211F 100%) #062B29;
+  --pat-img:url('brand/fursan_pattern_dark.png'); --pat-op:.07; --logo-ui:var(--logo-img-dark); --wm-op:.05;
+  --hero-bg:linear-gradient(135deg,rgba(16,110,110,.62),rgba(1,60,56,.9)),var(--hero-photo) center 40%/cover,#06302E;
+  --hero-ink:#FFFFFF; --hero-ink-2:#B9E4DF; --hero-accent:#99E6DE; --hero-line:rgba(153,230,222,.28);
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 22px rgba(0,0,0,.28); --overlay:rgba(0,0,0,.62);
+}
