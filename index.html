@@ -23055,20 +23055,6 @@ ACT.libXlsx = function(){
       var b=st.dev&&st.dev.brand; if(b&&typeof b.org2==='string'&&LEG_ORG.test(b.org2)) b.org2=SUB;
     }catch(e){}
   }
-  /* v82: ألوان/شعارات/خطوط الهوية القديمة المحفوظة في settings.dev.brand (وكاش localStorage) كانت تُطبَّق فوق الهوية الجديدة.
-     تُتجاهل مرة واحدة في الذاكرة (دون كتابة في القاعدة) ما لم يحمل brand علامة idv>=82، وهي تُحفظ تلقائياً عند أول حفظ من لوحة الهوية.
-     logo2 وorg2 وsizes تبقى كما هي. */
-  var IDV=82;
-  function legacyBrand(){
-    try{
-      var d=S&&S.settings&&S.settings.dev, b=d&&d.brand;
-      if(!b||typeof b!=='object'||(b.idv>=IDV)) return;
-      ['colors','logo','wm','icon','qrLogo','fonts'].forEach(function(k){ delete b[k]; });
-      b.idv=IDV;
-      try{ localStorage.removeItem('devThemeCss'); localStorage.removeItem('devFontsHref'); }catch(e){}
-    }catch(e){}
-  }
-  var __lg=legacy; legacy=function(){ __lg(); legacyBrand(); };
   if(typeof render==='function'){ var __r=render; render=function(){ legacy(); return __r.apply(this,arguments); }; }
   legacy();
 
