@@ -1,5 +1,5 @@
 /* غيّر رقم النسخة عند كل رفع جديد ليصل التحديث للمستخدمين */
-const VERSION = 'v84';
+const VERSION = 'v89';
 const CACHE = 'anwar-' + VERSION;
 const FONTS = 'anwar-fonts';   // الخطوط: تُحفظ بشكل دائم ولا تُحذف مع تحديث النسخة
 const LIBS = 'anwar-libs';     // مكتبات CDN (Supabase وExcel…): تعمل دون اتصال بعد أول تحميل
@@ -40,6 +40,7 @@ self.addEventListener('fetch', function (e) {
     }));
     return;
   }
+  if (u.pathname.indexOf('/api/') === 0) return;        // وسيط الكتب: لا نحفظه في الذاكرة
   if (r.mode === 'navigate') {                          // الصفحة: النسخة المحفوظة فوراً (فتح سريع) وتُحدَّث في الخلفية؛ دون نسخة محفوظة نستعمل الشبكة
     e.respondWith(caches.match('index.html').then(function (hit) {
       var net = fetch(r).then(function (res) {
