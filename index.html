@@ -728,6 +728,47 @@ th{background:var(--accent-soft);color:var(--accent-strong);border-bottom:1px so
 #authroot .md{overflow:hidden}
 #authroot .mh{background:var(--hero-bg);color:var(--hero-ink);border-bottom:1px solid var(--hero-line)}
 #authroot .mh h2,#authroot .mh h3{color:var(--hero-ink)}
+.jm{overflow:hidden}
+.jm-tabs{display:flex;gap:8px;margin:8px 0}.jm-tabs .btn{flex:1;justify-content:center}
+.jm-hero{background:linear-gradient(135deg,#0A5654,#0E8A72);color:#fff;border-radius:18px;padding:14px 16px}
+.jm-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}.jm-row b{font-size:28px}
+.jm-segs{display:flex;gap:2px;margin:8px 0}.jm-segs i{flex:1;height:12px;border-radius:4px;background:rgba(255,255,255,.22)}
+.jm-segs i.g{background:#8FE3CF}.jm-segs i.f{background:#FFC53D}.jm-segs i.c{box-shadow:0 0 0 2px #fff}
+.jm-all{width:100%;justify-content:center;margin-top:10px}
+.jm-party{margin-top:10px;padding:12px;border-radius:16px;background:#FFF3C4;color:#5A3A00;text-align:center;animation:jmPop .7s ease-out 2}
+.jm-head{display:flex;align-items:center;justify-content:space-between;margin-top:14px;text-align:center}
+.jm-head h3{margin:0;font-size:24px}.jm-head b{color:var(--accent);font-size:18px}
+.jm-bar{height:14px;border-radius:9px;background:var(--accent-soft);margin-top:8px;overflow:hidden}
+.jm-bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#FFB020,#FFD666)}
+.jm-cheer{margin:10px 2px;font-size:16px;text-align:center}
+.jm svg{display:block;width:100%;max-width:520px;margin:8px auto;overflow:visible;direction:ltr}
+.jm-road,.jm-walked{fill:none;stroke-linecap:round}
+.jm-road{stroke:rgba(128,128,128,.28);stroke-width:9;stroke-dasharray:2 14}
+.jm-walked{stroke:#2BB39A;stroke-width:11}
+.jm-node{cursor:pointer;outline:none}
+.jm-dot{fill:#EEF2F2;stroke:#B9C6C6;stroke-width:4}
+.jm-node text{text-anchor:middle;font-size:18px;font-weight:800;fill:#55696B}
+.jm-node.ok .jm-dot{fill:#1FA98C;stroke:#0A6B59}.jm-node.ok text{fill:#fff}
+.jm-node.redo .jm-dot{fill:#E8890C;stroke:#A85F00}.jm-node.redo text{fill:#fff}
+.jm-node.next .jm-dot{fill:#fff;stroke:#E8590C;stroke-width:6}.jm-node.next text{fill:#C2410C}
+.jm-node.sel .jm-dot,.jm-node:focus-visible .jm-dot{stroke:var(--accent);stroke-width:6}
+.jm-node .jm-mark{font-size:14px}
+.jm-node.new{animation:jmPop .8s ease-out 3;transform-box:fill-box;transform-origin:center}
+.jm-here rect{fill:#E8590C}.jm-node .jm-here text{fill:#fff;font-size:10px}
+.jm-cup circle{fill:#EEF2F2;stroke:#B9C6C6;stroke-width:4}.jm-cup text{text-anchor:middle;font-size:28px;opacity:.4}
+.jm-cup.on circle{fill:#FFC53D;stroke:#E69A00}.jm-cup.on text{opacity:1}
+.jm-pulse{fill:none;stroke:#E8590C;stroke-width:3;pointer-events:none;animation:jmPulse 1.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes jmPulse{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.5);opacity:0}}
+@keyframes jmPop{0%{transform:scale(1)}40%{transform:scale(1.14)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.jm-pulse,.jm-party,.jm-node.new{animation:none}}
+.jm-panel{border-radius:14px;background:var(--accent-soft);padding:10px 12px;text-align:center}
+.jm-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:12px}
+.jm-grid button{border:2px solid rgba(128,128,128,.3);border-radius:14px;padding:8px 0;color:inherit;cursor:pointer;background:linear-gradient(to top,rgba(31,169,140,.38) var(--f),transparent var(--f))}
+.jm-grid b{display:block;font-size:18px}.jm-grid small{font-size:11px}
+.jm-grid button.f{background:#FFC53D;color:#4A2E00;border-color:#E69A00}.jm-grid button.c{border-color:#E8590C;border-width:3px}
+.jm-badges{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.jm-badge{text-align:center;border:1px dashed rgba(128,128,128,.45);border-radius:14px;padding:6px 0;filter:grayscale(1);opacity:.55}
+.jm-badge span{font-size:22px;display:block}.jm-badge.on{filter:none;opacity:1;border:2px solid #FFB020}
 </style>
 <style id="rpcss">
 .rp{max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:14px;color:var(--ink)}
@@ -1176,6 +1217,7 @@ var IC={
 };
 function navAllowed(v){
   var lvl=myLevel();
+  if(v==='journey')return lvl>=6;
   if(lvl<3&&v==='acc')return false;
   if(lvl<4&&(v==='regions'||v==='compare'||v==='tickets'))return false;
   if(lvl<6&&v==='depts')return false;
@@ -1532,6 +1574,7 @@ function applyGender(){
 }
 function derive(){
   applyScope();
+  hwSplit();
   applyGender();
   var _rp = Math.round(num(S.settings.rashidiPages));
   if(_rp >= 1){ RASHIDI_PAGES = _rp; RLESSONS = _rp; }
@@ -1829,7 +1872,7 @@ function renderNav(){
   var lvl=myLevel();
   NAV.forEach(function(n){
     var v=n[0];
-    if(lvl<6&&(v==='acc'||v==='posts'))return;
+    if(lvl<6&&(v==='acc'||v==='posts'||v==='journey'))return;
     if(lvl<4&&(v==='regions'||v==='tickets'))return;
     if(lvl<3&&(v==='centers'||v==='supervisors'||v==='teachers'||v==='books'||v==='gov'||v==='export'))return;
     if(lvl<2&&(v==='editreq'||v==='msg'||v==='sessions'||v==='att'||v==='quran'||v==='rash'||v==='points'))return;
@@ -3533,6 +3576,11 @@ function studentForm(id){
     track:'القرآن الكريم',
     city:''
   };
+  var tid=myRole()==='teacher'?myTeacherId():'';
+  var mine=(tid&&!s)?(S.halaqat||[]).filter(function(h){return h.teacherId===tid;}).concat(sbFor(tid,today()))
+    .filter(function(h,i,a){return a.findIndex(function(y){return y.id===h.id;})===i;}):null;
+  if(mine&&!mine.length){toast('لا توجد حلقة مربوطة بحسابك. اطلب من المشرف ربطك بحلقة أولاً.');return;}
+  var autoH=(mine&&mine.length===1)?mine[0].id:'';
   M.push({
     title:s?'تعديل بيانات الطالب':'طالب جديد',
     values:hqStuValues(v,s),
@@ -3544,7 +3592,7 @@ function studentForm(id){
     },
     fields:[
       {k:'name',l:'اسم الطالب الكامل',req:1,full:1},
-      {k:'halaqaId',l:'الحلقة',t:'select',full:1,o:hqHalaqaOpts(),hint:S.halaqat.length?'اختر حلقة الطالب من القائمة؛ يُسجَّل فيها تلقائياً ويُقبل.':'لا توجد حلقات بعد؛ أنشئها من «المراكز والحلقات».'},
+      {k:'halaqaId',l:'الحلقة',t:'select',full:1,o:mine?[['','— اختر الحلقة —']].concat(mine.map(function(h){return [h.id,h.name];})):hqHalaqaOpts(),hint:S.halaqat.length?'اختر حلقة الطالب من القائمة؛ يُسجَّل فيها تلقائياً ويُقبل.':'لا توجد حلقات بعد؛ أنشئها من «المراكز والحلقات».'},
       {k:'levelInfo',l:'المستوى (تلقائي من الحلقة)',ro:1,hint:'يُحدَّد من الحلقة المختارة ولا يُختار يدوياً؛ ويصل المعلم برنامج المستوى وكتبه تلقائياً.'},
       {k:'self_no',l:'الرقم الذاتي (للدخول)',t:'number',ro:1,hint:'يُولَّد تلقائياً. تُولَّد كلمة مرور سهلة عشوائية وتظهر لك لإرسالها بواتساب.'},
       {k:'no',l:'رقم الطالب الداخلي',t:'number',ro:1,hint:'يُولَّد تلقائياً'},
@@ -3560,10 +3608,12 @@ function studentForm(id){
       {k:'phone',l:'هاتف الطالب',t:'tel'},
       {k:'address',l:'العنوان',full:1},
       {k:'notes',l:'ملاحظات',t:'textarea',full:1}
-    ],
+    ].filter(function(f){return !(autoH&&(f.k==='halaqaId'||f.k==='levelInfo'));}),
     submit:function(x){
       x.name=String(x.name||'').trim();
       if(!x.name)return 'أدخل اسم الطالب.';
+      if(autoH)x.halaqaId=autoH;
+      if(mine&&!x.halaqaId)return 'اختر الحلقة.';
       if(x.halaqaId&&hqFull(x.halaqaId,s&&s.id)&&!(chCur(s&&s.id)&&chCur(s&&s.id).halaqaId===x.halaqaId))return hqCapMsg(x.halaqaId);
       if(!s&&x.status==='مقبول'&&S.halaqat.length&&!x.halaqaId)return 'اختر الحلقة: الطالب المقبول يجب أن يرتبط بحلقة ومنها معلمه ومركزه ومنطقته.';
       x.no=num(x.no)||nextNo();
@@ -3880,12 +3930,186 @@ function portalRank(sid,hid){
 }
 var _portalRankLocal=portalRank;
 portalRank=function(sid,hid){return (SP.on&&Data.db)?SP.rankOf(sid):_portalRankLocal(sid,hid);};
+/* ============================================================
+   خريطة رحلتي — جزء واحد في كل مرة، وكل صفحة خطوة
+   ============================================================ */
+function jmCfg(){
+  var c=(S.settings&&S.settings.journey)||{};
+  return {map:c.map!==false,hw:c.hw!==false,station:Math.min(30,Math.max(5,Math.round(num(c.station))||20)),
+    order:c.order||'auto',badges:c.badges!==false,celebrate:c.celebrate!==false,msg:String(c.msg||'')};
+}
+function jmData(sid,tab){
+  var list=[],done=0,total=0,i,p,lastN=0,cfg=jmCfg();
+  function cell(n,label,e){return {n:n,label:label,g:e?e.g:'',d:e?e.d:''};}
+  if(tab==='r'){
+    var r=rashOf(sid),size=cfg.station;
+    total=RASHIDI_PAGES;done=r.done;lastN=r.reached;
+    for(i=0;i*size<total;i++){
+      var pgs=[];
+      for(p=i*size+1;p<=Math.min(total,i*size+size);p++)pgs.push(cell(p,p,r.pages[p]));
+      list.push({key:i+1,pages:pgs});
+    }
+  }else{
+    var mm=memoOf(sid),m=lastOf(sid).mem;
+    total=604;done=mm.count;lastN=m?absPage(m.juz,m.page):0;
+    for(i=1;i<=30;i++){
+      var pg=[];
+      for(p=1;p<=juzPages(i);p++){var a=absPage(i,p);pg.push(cell(a,p,mm.pages[a]));}
+      list.push({key:i,pages:pg});
+    }
+    if(cfg.order==='from30'||(cfg.order==='auto'&&(mm.per[30]+mm.per[29])>(mm.per[1]+mm.per[2])))list.reverse();
+  }
+  list.forEach(function(x){
+    x.total=x.pages.length;
+    x.done=x.pages.filter(function(q){return q.g&&q.g!=='redo';}).length;
+    x.full=x.done>=x.total;
+  });
+  var cur=list.filter(function(x){return !x.full&&x.pages.some(function(q){return q.n===lastN;});})[0]||
+    list.filter(function(x){return !x.full&&x.done>0;})[0]||list.filter(function(x){return !x.full;})[0]||list[list.length-1];
+  return {list:list,done:done,total:total,cur:cur,full:list.filter(function(x){return x.full;}).length,
+    pct:total?Math.min(100,Math.floor(done*100/total)):0};
+}
+/* احتفال بالصفحات الجديدة منذ آخر زيارة (للطالب فقط) */
+function jmFresh(sid,tab,d){
+  var ids=[];d.list.forEach(function(x){x.pages.forEach(function(q){if(q.g&&q.g!=='redo')ids.push(q.n);});});
+  var me=myRole()==='student'||myRole()==='parent'; if(!me||!jmCfg().celebrate)return [];
+  var k='jm_seen_'+sid+'_'+tab,old=null;
+  try{old=JSON.parse(localStorage.getItem(k));}catch(e){}
+  var fresh=Array.isArray(old)?ids.filter(function(n){return old.indexOf(n)<0;}):[];
+  try{localStorage.setItem(k,JSON.stringify(ids));}catch(e){}
+  S.ui.jmNew=S.ui.jmNew||{};
+  if(fresh.length)S.ui.jmNew[sid+tab]={pages:fresh,until:Date.now()+20000};
+  var n=S.ui.jmNew[sid+tab];
+  return n&&n.until>Date.now()?n.pages:[];
+}
+function jmPath(x,fresh){
+  var COLS=4,W=340,step=W/COLS,RH=92,n=x.pages.length+1,rows=Math.ceil(n/COLS),H=rows*RH+14,i;
+  var pts=[];
+  for(i=0;i<n;i++){
+    var row=Math.floor(i/COLS),col=i%COLS;
+    if(row%2===0)col=COLS-1-col;
+    pts.push({x:col*step+step/2,y:row*RH+54});
+  }
+  function path(k){
+    var out='';
+    for(var j=0;j<k;j++){
+      var a=pts[j],b=pts[j-1];
+      if(!j)out='M'+a.x+' '+a.y;
+      else if(a.y===b.y)out+=' L'+a.x+' '+a.y;
+      else{var bend=b.x>W/2?b.x+40:b.x-40;out+=' C'+bend+' '+b.y+' '+bend+' '+a.y+' '+a.x+' '+a.y;}
+    }
+    return out;
+  }
+  var next=-1,walk=0;
+  x.pages.forEach(function(q,j){
+    if(q.g&&q.g!=='redo')walk=j+1;
+  });
+  for(i=walk;i<x.pages.length;i++){if(!x.pages[i].g||x.pages[i].g==='redo'){next=i;break;}}
+  if(next<0)x.pages.some(function(q,j){if(!q.g||q.g==='redo'){next=j;return true;}return false;});
+  var svg='<svg viewBox="0 0 '+W+' '+H+'"><path class="jm-road" d="'+path(n)+'"/>'+
+    (walk>1?'<path class="jm-walked" d="'+path(x.full?n:walk)+'"/>':'');
+  x.pages.forEach(function(q,j){
+    var p=pts[j],ok=q.g&&q.g!=='redo',isNew=fresh.indexOf(q.n)>=0;
+    svg+='<g class="jm-node'+(ok?' ok':q.g==='redo'?' redo':'')+(j===next?' next':'')+(isNew?' new':'')+(S.ui.jmPage===q.n?' sel':'')+'" data-act="jmPage" data-k="'+q.n+'" tabindex="0" role="button">'+
+      (j===next?'<circle class="jm-pulse" cx="'+p.x+'" cy="'+p.y+'" r="29"/>':'')+
+      '<circle class="jm-dot" cx="'+p.x+'" cy="'+p.y+'" r="'+(j===next?30:27)+'"/>'+
+      '<text x="'+p.x+'" y="'+(p.y+6)+'">'+q.label+'</text>'+
+      (ok?'<text class="jm-mark" x="'+(p.x+22)+'" y="'+(p.y-17)+'">⭐</text>':'')+
+      (j===next?'<g class="jm-here"><rect x="'+(p.x-39)+'" y="'+(p.y-52)+'" width="78" height="19" rx="9"/><text x="'+p.x+'" y="'+(p.y-39)+'">خطوتك التالية</text></g>':'')+
+    '</g>';
+  });
+  var f=pts[n-1];
+  svg+='<g class="jm-cup'+(x.full?' on':'')+'"><circle cx="'+f.x+'" cy="'+f.y+'" r="30"/><text x="'+f.x+'" y="'+(f.y+10)+'">🏆</text></g>';
+  return svg+'</svg>';
+}
+function jmHtml(sid){
+  var cfg=jmCfg(); if(!cfg.map)return '';
+  if(S.ui.jmSid!==sid){S.ui.jmSid=sid;S.ui.jmTab=S.ui.jmSel=S.ui.jmPage=null;S.ui.jmAll=false;}
+  var s=D.sMap[sid]||{};
+  var tab=S.ui.jmTab||(s.track==='الرشيدي'?'r':'q'),isR=tab==='r';
+  var d=jmData(sid,tab),fresh=jmFresh(sid,tab,d);
+  var x=d.list.filter(function(y){return y.key===S.ui.jmSel;})[0]||d.cur;
+  var at=d.list.indexOf(x),unit=isR?'المحطة':'الجزء';
+  var h='<div class="card jm" id="jmap"><h2>خريطة رحلتي</h2>'+
+    '<div class="jm-tabs">'+[['q','القرآن الكريم'],['r','الرشيدي']].map(function(t){
+      return '<button type="button" class="btn'+(tab===t[0]?' pri':'')+'" data-act="jmTab" data-t="'+t[0]+'" aria-pressed="'+(tab===t[0])+'">'+t[1]+'</button>';
+    }).join('')+'</div>'+
+    '<div class="jm-hero"><div class="jm-row"><span>'+(isR?'رحلة الرشيدي':'رحلة القرآن كاملاً')+'</span><b>'+d.pct+'%</b></div>'+
+      '<div class="jm-segs">'+d.list.map(function(y){
+        return '<i class="'+(y.full?'f':y.done?'g':'')+(y===x?' c':'')+'"></i>';
+      }).join('')+'</div>'+
+      '<div class="jm-row"><span><span>'+(isR?'المحطات المكتملة':'الأجزاء المكتملة')+'</span>: '+d.full+' / '+d.list.length+'</span><span><span>الصفحات</span>: '+d.done+' / '+d.total+'</span></div></div>'+
+    '<button type="button" class="btn jm-all" data-act="jmAll">'+(S.ui.jmAll?'العودة إلى الخريطة':isR?'عرض كل المحطات':'عرض كل الأجزاء الثلاثين')+'</button>';
+  if(fresh.length)h+='<div class="jm-party">🎉 <b>أحسنت! تقدّمت خطوات جديدة</b>: '+fresh.length+' 🎉</div>';
+  if(cfg.msg)h+='<p class="jm-cheer" data-notr>'+esc(cfg.msg)+'</p>';
+  if(S.ui.jmAll){
+    h+='<div class="jm-grid">'+d.list.map(function(y){
+      var f=Math.round(y.done*100/y.total);
+      return '<button type="button" class="'+(y.full?'f':'')+(y===d.cur?' c':'')+'" data-act="jmOpen" data-k="'+y.key+'" style="--f:'+f+'%"><b>'+y.key+'</b><small>'+y.done+'/'+y.total+'</small></button>';
+    }).join('')+'</div>';
+  }else{
+    var left=x.total-x.done;
+    h+='<div class="jm-head">'+
+        '<button type="button" class="btn" data-act="jmOpen" data-k="'+(at>0?d.list[at-1].key:x.key)+'"'+(at>0?'':' disabled')+'>السابق</button>'+
+        '<div><h3><span>'+unit+'</span> '+x.key+'</h3><b>'+x.done+' / '+x.total+'</b></div>'+
+        '<button type="button" class="btn" data-act="jmOpen" data-k="'+(at<d.list.length-1?d.list[at+1].key:x.key)+'"'+(at<d.list.length-1?'':' disabled')+'>التالي</button>'+
+      '</div>'+
+      '<div class="jm-bar"><i style="width:'+Math.round(x.done*100/x.total)+'%"></i></div>'+
+      '<p class="jm-cheer">'+(x.full?'<b>ما شاء الله! أتممت هذه المرحلة</b> 🏆':!x.done?'<b>ابدأ خطوتك الأولى</b> 🌱':'<span>الصفحات الباقية للوصول إلى الكأس</span>: <b>'+left+'</b> ⭐')+'</p>'+
+      jmPath(x,fresh);
+    var q=x.pages.filter(function(y){return y.n===S.ui.jmPage;})[0];
+    h+='<div class="jm-panel">'+(q?'<b><span>الصفحة</span> '+q.n+'</b> · <span>'+(q.g==='redo'?'تحتاج إعادة':q.g?'أتممتها':'لم تُسمَّع بعد')+'</span>'+(q.d?' · '+esc(q.d):''):'<span>اضغط أي خطوة لترى تفاصيلها</span>')+'</div>';
+  }
+  if(cfg.badges)h+='<div class="jm-badges">'+[[25,'🌱'],[50,'🌿'],[75,'🌳'],[100,'🏆']].map(function(m){
+    return '<div class="jm-badge'+(d.pct>=m[0]?' on':'')+'"><span>'+m[1]+'</span><small>'+m[0]+'%</small></div>';
+  }).join('')+'</div>';
+  return h+'</div>';
+}
+function jmRedraw(){var el=document.getElementById('jmap'); if(el)el.outerHTML=jmHtml(S.ui.jmSid);}
+ACT.jmTab=function(d){S.ui.jmTab=d.t;S.ui.jmSel=S.ui.jmPage=null;S.ui.jmAll=false;jmRedraw();};
+ACT.jmAll=function(){S.ui.jmAll=!S.ui.jmAll;jmRedraw();};
+ACT.jmOpen=function(d){S.ui.jmSel=Number(d.k);S.ui.jmPage=null;S.ui.jmAll=false;jmRedraw();};
+ACT.jmPage=function(d){S.ui.jmPage=Number(d.k);jmRedraw();};
+
+/* ---------- لوحة تحكم المشرف العام والمبرمج ---------- */
+function vJourney(){
+  if(myLevel()<6)return vh('الخريطة والوظائف','غير مصرّح');
+  var c=jmCfg(),sid=S.ui.jmAdminSid||'';
+  function chk(k,l){return '<label class="chk" style="margin:8px 0;display:flex;gap:8px"><input type="checkbox" name="'+k+'"'+(c[k]?' checked':'')+'> <span>'+l+'</span></label>';}
+  var list=S.students.slice().sort(function(a,b){return a.name<b.name?-1:1;});
+  var h=vh('الخريطة والوظائف','إعداد خريطة الطالب ووظيفتي ومتابعتها')+
+    '<form class="card" id="jmform" onsubmit="return false"><h2>الإعدادات</h2>'+
+    chk('map','إظهار خريطة رحلتي للطالب')+chk('hw','تفعيل قسم وظيفتي')+chk('celebrate','الاحتفال عند التقدم')+chk('badges','إظهار الأوسمة')+
+    '<div class="cfg">'+
+    '<div class="fld"><label>عدد صفحات الرشيدي</label><input type="number" name="rashidiPages" min="1" max="1000" value="'+RASHIDI_PAGES+'"></div>'+
+    '<div class="fld"><label>عدد الصفحات في محطة الرشيدي</label><input type="number" name="station" min="5" max="30" value="'+c.station+'"></div>'+
+    '<div class="fld"><label>ترتيب أجزاء القرآن</label><select name="order">'+selOpts([['auto','تلقائي حسب حفظ الطالب'],['from1','من الجزء 1'],['from30','من الجزء 30']],c.order)+'</select></div>'+
+    '<div class="fld"><label>رسالة تشجيعية للطلاب (اختياري)</label><input name="msg" maxlength="160" value="'+esc(c.msg)+'"></div>'+
+    '</div><div class="btns" style="margin-top:10px"><button type="button" class="btn pri" data-act="jmSave">حفظ</button>'+
+    '<button type="button" class="btn" data-act="nav" data-v="hwphotos">وظائف الطلاب</button></div></form>'+
+    '<div class="card"><h2>معاينة خريطة طالب</h2><select data-bind="jmAdminSid">'+
+    selOpts([['','اختر الطالب']].concat(list.map(function(s){return [s.id,s.name];})),sid)+'</select></div>';
+  if(sid&&D.sMap[sid])h+=c.map?jmHtml(sid):'<p class="note">الخريطة مخفية عن الطلاب حالياً.</p>';
+  return h;
+}
+VIEWS.journey=vJourney;
+ACT.jmSave=function(){
+  if(myLevel()<6||!canWrite())return;
+  var f=document.getElementById('jmform'); if(!f)return;
+  var v=function(k){return f.elements[k];};
+  saveSettings({rashidiPages:Math.max(1,Math.round(num(v('rashidiPages').value))||124),
+    journey:{map:v('map').checked,hw:v('hw').checked,celebrate:v('celebrate').checked,badges:v('badges').checked,
+      station:num(v('station').value)||20,order:v('order').value,msg:String(v('msg').value||'').trim()}})
+    .then(function(){toast('حُفظت إعدادات الخريطة');render();},function(e){toast(errMsg(e));});
+};
 function vPortal(){
   if(myRole()!=='student'&&myRole()!=='parent'){
     return '<div class="card"><p class="note">هذه الصفحة للطلاب وأولياء الأمور فقط.</p></div>';
   }
   var p=S.profile||{};
-  var sid=p.student_id||(S.me&&S.me.studentId)||(S.user&&S.user.student_id)||'';
+  var cand=[S.me&&S.me.studentId,p.student_id,S.user&&S.user.student_id].filter(Boolean);
+  var sid=cand.filter(function(id){return D.sMap[id];})[0]||'';
+  if(sid){S.me=S.me||{};S.me.studentId=sid;}
   var s=sid?D.sMap[sid]:null;
   if(!s){
     return '<div class="card"><h2>لم يتم ربط حسابك بطالب</h2>'+
@@ -3930,6 +4154,8 @@ function vPortal(){
     '<div class="kpi"><small>الحفظ</small><b>'+mm.count+' / 604</b><i>'+mm.done+' جزءاً مكتملاً</i></div>'+
     '<div class="kpi"><small>آخر صفحة</small><b style="font-size:20px">'+(last.read?absPage(last.read.juz,last.read.page):'—')+'</b></div>'+
   '</section>';
+  h+=hwStudentCard(sid);
+  h+=jmHtml(sid);
   /* واجب الدرس القادم (يصل تلقائياً عند تسميع المعلم) */
   var hw=(S.homework||[]).filter(function(x){return x.studentId===sid;})[0];
   if(hw){
@@ -5940,7 +6166,7 @@ renderNav=function(){
   var lvl=myLevel();
   NAV.forEach(function(n){
     var v=n[0];
-    if(lvl<6&&(v==='acc'||v==='posts'))return;
+    if(lvl<6&&(v==='acc'||v==='posts'||v==='journey'))return;
     if(lvl<4&&(v==='regions'||v==='tickets'))return;
     if(lvl<3&&(v==='centers'||v==='supervisors'||v==='teachers'))return;
     if(lvl<2&&(v==='editreq'||v==='msg'||v==='sessions'||v==='att'||v==='quran'||v==='rash'||v==='points'))return;
@@ -11652,6 +11878,134 @@ ACT.delRecording = function(d){
   }
 })();
 /* ============================================================
+   وظيفتي — صور الوظائف (تُحذف تلقائياً بعد 30 يوماً)
+   تُحفظ في مجموعة recordings بنوع hw / hwreq لتستفيد من صلاحياتها
+   ============================================================ */
+var HW_DAYS=30;
+function hwOld(x){return !x.ts||Date.now()-x.ts>HW_DAYS*86400000;}
+function hwSplit(){
+  var all=S.recordings||[];
+  var isHw=function(x){return x.kind==='hw'||x.kind==='hwreq';};
+  S.hwDocs=all.filter(function(x){return isHw(x)&&!hwOld(x);});
+  S.hwExpired=all.filter(function(x){return isHw(x)&&hwOld(x);});
+  S.recordings=all.filter(function(x){return !isHw(x);});
+}
+function hwList(kind){return (S.hwDocs||[]).filter(function(x){return x.kind===kind;}).sort(function(a,b){return b.ts-a.ts;});}
+function hwImg(x){return /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(x.dataUrl||'')?x.dataUrl:'';}
+function hwLeft(x){return Math.max(1,Math.ceil(HW_DAYS-(Date.now()-x.ts)/86400000));}
+function hwThumb(x){
+  var u=hwImg(x); if(!u)return '';
+  return '<button type="button" data-act="hwZoom" data-id="'+esc(x.id)+'" style="border:0;background:none;padding:0"><img alt="صورة الوظيفة" src="'+u+'" style="width:88px;height:88px;object-fit:cover;border-radius:12px"></button>';
+}
+function hwStudentCard(sid){
+  if(!jmCfg().hw)return '';
+  var reqs=hwList('hwreq').filter(function(x){return x.studentId===sid;});
+  var sent=hwList('hw').filter(function(x){return x.studentId===sid;});
+  var done={};sent.forEach(function(x){if(x.reqId)done[x.reqId]=1;});
+  var open=reqs.filter(function(r){return !done[r.id];});
+  var h='<div class="card" id="hwCard"><h2>وظيفتي</h2>';
+  h+=open.length?open.map(function(r){
+    return '<div class="li"><div><b data-notr>📝 '+esc(r.text)+'</b><small>'+esc(r.date)+'</small></div>'+
+      '<button type="button" class="btn pri" data-act="hwShoot" data-sid="'+esc(sid)+'" data-req="'+esc(r.id)+'">📷 تصوير وإرسال</button></div>';
+  }).join(''):'<p class="note">لا توجد وظيفة مطلوبة الآن.</p>';
+  h+='<div class="btns" style="margin-top:8px"><button type="button" class="btn" data-act="hwShoot" data-sid="'+esc(sid)+'" data-req="">إرسال صورة وظيفة أخرى</button></div>';
+  if(sent.length)h+='<div class="list" style="margin-top:10px">'+sent.map(function(x){
+    return '<div class="li">'+hwThumb(x)+'<div><b>'+(x.seenTs?'✅ راجعها المعلم':'⏳ وصلت للمعلم')+'</b>'+
+      (x.fbNote?'<p data-notr>'+esc(x.fbNote)+'</p>':'')+'<small>'+esc(x.date)+' · تُحذف بعد '+hwLeft(x)+' يوماً</small></div></div>';
+  }).join('')+'</div>';
+  return h+'<p class="note">تُحذف الصور تلقائياً بعد '+HW_DAYS+' يوماً.</p></div>';
+}
+function vHwPhotos(){
+  var h=vh('وظائف الطلاب','اطلب وظيفة وراجع صور الطلاب');
+  if(!jmCfg().hw&&myLevel()<6)return h+'<p class="note">قسم وظيفتي معطّل من الإدارة.</p>';
+  h+='<div class="btns">'+W('<button type="button" class="btn pri" data-act="hwAsk">'+ico('plus')+'طلب وظيفة</button>')+'</div>';
+  var sent=hwList('hw');
+  h+='<div class="card"><h2>الوظائف المستلمة ('+sent.length+')</h2>';
+  h+=sent.length?'<div class="list">'+sent.map(function(x){
+    var r=hwList('hwreq').filter(function(q){return q.id===x.reqId;})[0];
+    return '<div class="li">'+hwThumb(x)+'<div><b data-notr>'+esc(sName(x.studentId))+'</b>'+(r?'<p data-notr>'+esc(r.text)+'</p>':'')+
+      '<small>'+esc(x.date)+' · '+(x.seenTs?'تمت المراجعة':'جديدة')+(x.fbNote?' · '+esc(x.fbNote):'')+'</small></div>'+
+      '<div class="btns">'+W('<button type="button" class="btn" data-act="hwReview" data-id="'+esc(x.id)+'">مراجعة</button>')+'</div></div>';
+  }).join('')+'</div>':'<p class="note">لم تصل وظائف بعد.</p>';
+  return h+'<p class="note">تُحذف الصور تلقائياً بعد '+HW_DAYS+' يوماً.</p></div>';
+}
+function hwShrink(file){
+  return new Promise(function(res,rej){
+    var u=URL.createObjectURL(file),img=new Image();
+    img.onload=function(){
+      var k=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');
+      c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',0.7));
+    };
+    img.onerror=function(){URL.revokeObjectURL(u);rej(new Error('تعذّر فتح الصورة.'));};
+    img.src=u;
+  });
+}
+function hwBy(){return SB.user?SB.user.id:'local';}
+ACT.hwShoot=function(d){
+  /* عنصر خارج الصفحة: لا يضيع إن أُعيد رسم الشاشة أثناء التصوير */
+  var inp=document.createElement('input');
+  inp.type='file';inp.accept='image/*';inp.setAttribute('capture','environment');
+  inp.onchange=function(){
+    var f=inp.files&&inp.files[0]; if(!f)return;
+    toast('جارٍ إرسال الوظيفة…');
+    hwShrink(f).then(function(url){
+      return Data.put('recordings',uid(),{kind:'hw',studentId:d.sid,teacherId:teacherOfStudent(d.sid),reqId:d.req||'',dataUrl:url,date:today(),ts:Date.now(),by:hwBy()});
+    }).then(function(){toast('وصلت وظيفتك إلى المعلم ✅');render();},
+      function(e){toast('تعذّر الإرسال: '+((e&&e.message)||errMsg(e)));});
+  };
+  if(!teacherOfStudent(d.sid)){toast('لا يوجد معلم مرتبط بحسابك بعد.');return;}
+  inp.click();
+};
+ACT.hwAsk=function(){
+  if(!canWrite())return;
+  var list=S.students.filter(function(s){return teacherOfStudent(s.id);}).sort(function(a,b){return a.name<b.name?-1:1;});
+  if(myRole()==='teacher')list=list.filter(function(s){return teacherOfStudent(s.id)===myTeacherId();});
+  M.push({title:'طلب وظيفة',values:{sid:'',text:''},
+    fields:[
+      {k:'sid',l:'الطالب',t:'select',full:1,o:[['','كل الطلاب']].concat(list.map(function(s){return [s.id,s.name];}))},
+      {k:'text',l:'الوظيفة المطلوبة',t:'textarea',req:1,full:1}
+    ],
+    submit:function(x){
+      var text=String(x.text||'').trim(); if(!text)return 'اكتب الوظيفة المطلوبة.';
+      var to=x.sid?[x.sid]:list.map(function(s){return s.id;});
+      if(!to.length)return 'لا يوجد طلاب في حلقاتك.';
+      return Promise.all(to.map(function(sid){
+        return Data.put('recordings',uid(),{kind:'hwreq',studentId:sid,teacherId:teacherOfStudent(sid),text:text,date:today(),ts:Date.now(),by:hwBy()});
+      })).then(function(){toast('أُرسلت الوظيفة إلى '+to.length+' طالب');});
+    }});
+};
+ACT.hwZoom=function(d){
+  var x=(S.hwDocs||[]).filter(function(q){return q.id===d.id;})[0]; if(!x||!hwImg(x))return;
+  M.push({title:'صورة الوظيفة',body:function(){return '<img alt="صورة الوظيفة" src="'+hwImg(x)+'" style="width:100%;border-radius:10px">';}});
+};
+ACT.hwReview=function(d){
+  var x=(S.hwDocs||[]).filter(function(q){return q.id===d.id;})[0]; if(!x||!canWrite())return;
+  M.push({title:'مراجعة وظيفة '+sName(x.studentId),values:{note:x.fbNote||''},
+    fields:[{k:'note',l:'ملاحظتك للطالب (اختياري)',t:'textarea',full:1}],
+    submit:function(v){
+      var nd=Object.assign({},x,{fbNote:String(v.note||'').trim(),seenTs:Date.now()});delete nd.id;
+      return Data.put('recordings',x.id,nd).then(function(){toast('تمت المراجعة');});
+    }});
+};
+/* الحذف التلقائي للمنتهية */
+setInterval(function(){
+  var r=myRole();
+  if(r!=='teacher'&&r!=='student'&&r!=='parent'&&r!=='gm')return;
+  (S.hwExpired||[]).splice(0,20).forEach(function(x){
+    try{Data.del('recordings',x.id).catch(function(){});}catch(e){}
+  });
+},60000);
+VIEWS.hwphotos=vHwPhotos;
+(function(){
+  var i=NAV.map(function(n){return n[0];}).indexOf('sessions');
+  NAV.splice(i+2,0,['journey','الخريطة والوظائف','الخريطة','star','الحلقة والتعليم']);
+  NAV.splice(i+1,0,['hwphotos','وظائف الطلاب','الوظائف','cert','الحلقة والتعليم']);
+})();
+
+
+/* ============================================================
    vTilawat — مكتبة التلاوات المرجعية
    ============================================================ */
 var RECITERS = [
@@ -12456,7 +12810,7 @@ CERT_SHORT[ED_QEXAM]='اختبار قرآني';
 
 /* ---------- 1) القائمة المنظّمة ---------- */
 var ED_MENU=[
-  {h:'الحلقة والتعليم',items:[['sessions','الحصص'],['tilawat','التلاوات'],['recordings','التسجيلات الصوتية'],['week','الجدول الأسبوعي'],['editreq','طلبات تعديل المذكرات'],['certs','الشهادات']]},
+  {h:'الحلقة والتعليم',items:[['sessions','الحصص'],['tilawat','التلاوات'],['recordings','التسجيلات الصوتية'],['hwphotos','وظائف الطلاب'],['journey','الخريطة والوظائف'],['week','الجدول الأسبوعي'],['editreq','طلبات تعديل المذكرات'],['certs','الشهادات']]},
   {h:'الاختبارات',items:[['exams','الاختبارات القرآنية'],['tExam','اختبار طالب'],['nomExams','الاختبارات الترشيحية']]},
   {h:'الكتب',items:[['books','الكتب'],['rashVideos','فيديوهات الرشيدي']]},
   {h:'الإدارة',items:[['staff','كل الموظفين']]},
@@ -12869,6 +13223,18 @@ computeNotifs=function(){
           out.unshift({id:id,kind:'تسجيل',title:'تسجيل صوتي جديد من '+sName(r.studentId),
             desc:(r.page?'صفحة '+r.page+' · ':'')+r.date+' · '+r.duration+' ثانية',link:{act:'nav',v:'recordings'},date:today(),rec:r,read:isRead(id)});
         });
+    }
+    if(role==='teacher'){
+      hwList('hw').filter(function(r){return !r.seenTs&&r.teacherId===myTeacherId();}).forEach(function(r){
+        var id='hw_'+r.id;
+        out.unshift({id:id,kind:'وظيفة',title:'وظيفة جديدة من '+sName(r.studentId),desc:r.date,link:{act:'nav',v:'hwphotos'},date:today(),read:isRead(id)});
+      });
+    }
+    if(role==='student'||role==='parent'){
+      hwList('hwreq').filter(function(r){return r.studentId===ed_sid();}).forEach(function(r){
+        var id='hwq_'+r.id;
+        out.unshift({id:id,kind:'وظيفة',title:'وظيفة مطلوبة منك',desc:r.text,link:{act:'nav',v:'portal'},date:today(),read:isRead(id)});
+      });
     }
     if(role==='student'||role==='parent'){
       var sid=ed_sid();
@@ -24399,6 +24765,8 @@ Object.assign(TR,{"الدورات التطويرية": "Gelişim kursları", "ا
 Object.assign(TR,{"اختبار داخل التطبيق بتصحيح تلقائي (بدل نموذج Google)": "Uygulama içi sınav, otomatik düzeltme (Google Form yerine)", "أسئلة الاختبار": "Sınav soruları", "اختبار الدرس": "Ders sınavı", "إنهاء الاختبار": "Sınavı bitir", "صورة العلامة *": "Not görseli *", "عرض الصورة": "Görseli göster", "تصحيح تلقائي": "Otomatik düzeltme", "الإثبات": "Kanıt", "حفظ علامتي": "Notumu kaydet", "أرفق صورة العلامة أولاً (إجبارية)": "Önce not görselini ekleyin (zorunlu)"});
 Object.assign(TR,{"حفظ Word (.docx)": "Word olarak kaydet (.docx)", "إحصائيات كاملة (Word)": "Tam istatistikler (Word)", "طباعة / PDF": "Yazdır / PDF", "التقارير والطباعة": "Raporlar ve yazdırma", "التقارير والطباعة (PDF · Word · الطباعة)": "Raporlar ve yazdırma (PDF · Word)", "العلامة المائية (شعار الحلقات)": "Filigran (halka logosu)", "إرجاع الافتراضي": "Varsayılana dön", "جارٍ إنشاء ملف Word…": "Word dosyası oluşturuluyor…", "تم حفظ ملف Word": "Word dosyası kaydedildi"});
 Object.assign(TR,{"مستوى المعلم (التطويري)": "Öğretmen seviyesi (gelişim)", "مستوى المعلم": "Öğretmen seviyesi", "مستواه": "Seviyesi", "مستوى المعلم نفسه (أول، ثاني…). تُستهدف به الدورات التطويرية، وتُرقّيه إلى مستوى أعلى بعد اجتياز دورته. أما مستوى الطلاب فهو مستوى الحلقة.": "Öğretmenin kendi seviyesi (birinci, ikinci…). Gelişim kursları bu seviyeye göre hedeflenir; kursu geçince üst seviyeye yükseltilir. Öğrencilerin seviyesi ise halkanın seviyesidir.", "مستوى الحلقة؛ يُسجَّل تلقائياً لطلابها، ويصل المعلم برنامج هذا المستوى (الكتب والأهداف) فوراً.": "Halkanın seviyesi; öğrencilerine otomatik kaydedilir ve öğretmene bu seviyenin programı (kitaplar ve hedefler) hemen ulaşır.", "اختر المرحلة…": "Aşamayı seçin…", "كل طلاب الحلقة يكونون في هذه المرحلة وعلى برنامجها.": "Halkadaki tüm öğrenciler bu aşamada ve programındadır.", "اختر مرحلة الحلقة.": "Halkanın aşamasını seçin.", "وصل المعلم برنامج المستوى:": "Öğretmene seviye programı ulaştı:", "كتاباً بأهدافها": "kitap, hedefleriyle birlikte", "لا توجد في المركز كتب لهذا المستوى بعد؛ استورد خطط الكتب فتصل للمعلم تلقائياً": "Merkezde bu seviyeye ait kitap henüz yok; kitap planlarını içe aktarın, öğretmene otomatik ulaşır", "تعذّر ربط كتب المستوى بالمعلم تلقائياً (صلاحيات)؛ يختارها المعلم من «كتبي»": "Seviye kitapları öğretmene otomatik bağlanamadı (yetki); öğretmen «Kitaplarım»dan seçer", "ترقية المعلم": "Öğretmeni yükselt", "ترقية المعلم لمستوى أعلى": "Öğretmeni üst seviyeye yükselt", "المستوى الجديد": "Yeni seviye", "ملاحظة / النتيجة (اختياري)": "Not / sonuç (isteğe bağlı)", "ترقية": "Yükselt", "اختر المستوى.": "Seviyeyi seçin.", "المعلم في هذا المستوى بالفعل.": "Öğretmen zaten bu seviyede.", "المستوى الحالي:": "Mevcut seviye:", "ينتقل بعدها فوراً إلى دورات المستوى الجديد.": "Ardından hemen yeni seviyenin kurslarına geçer.", "المستوى المستهدف": "Hedef seviye", "يظهر الدرس للمعلمين في هذا المستوى فقط. بعد اجتيازهم تُرقّيهم فيروا دورات المستوى التالي.": "Ders yalnızca bu seviyedeki öğretmenlere görünür. Geçtikten sonra yükselttiğinizde bir sonraki seviyenin kurslarını görürler.", "المستهدف": "Hedef", "مستواك التطويري:": "Gelişim seviyen:", "تظهر لك دورات مستواك. وعند اجتيازها يرقّيك المشرف لمستوى أعلى.": "Seviyene ait kurslar görünür. Geçince denetmen seni üst seviyeye yükseltir.", "لم يُحدَّد مستواك التطويري بعد؛ يحدده المشرف.": "Gelişim seviyen henüz belirlenmedi; denetmen belirler.", "رفع مستوى كل الحلقات": "Tüm halkaların seviyesini yükselt", "رفع مستوى الحلقة": "Halkanın seviyesini yükselt", "رفع المستوى": "Seviyeyi yükselt", "رفع مستوى هذه الحلقة مستوى واحداً": "Bu halkanın seviyesini bir yükselt", "تراجع عن آخر رفع": "Son yükseltmeyi geri al", "التراجع عن آخر رفع": "Son yükseltmeyi geri al", "لا توجد حلقات يمكن رفع مستواها.": "Seviyesi yükseltilebilecek halka yok.", "في أعلى مستوى": "En üst seviyede", "بلا مستوى": "Seviyesiz", "لا يوجد رفع حديث للتراجع عنه.": "Geri alınacak yakın bir yükseltme yok.", "يمكنك التراجع عن هذا الرفع لاحقاً من زر «تراجع عن آخر رفع».": "Bu yükseltmeyi daha sonra «Son yükseltmeyi geri al» düğmesinden geri alabilirsiniz.", "لن تُرفع:": "Yükseltilmeyecekler:", "ستنتقل": "Yükseltilecek:", "حلقة إلى المستوى التالي، ومعها": "halka bir sonraki seviyeye, yanında", "طالب نشط، ويصل معلميها برنامج المستوى الجديد (الكتب والأهداف) فوراً.": "aktif öğrenci; öğretmenlerine yeni seviyenin programı (kitaplar ve hedefler) hemen ulaşır.", "المرحلة ←": "Aşama ←", "رُفع مستوى": "Seviyesi yükseltilen:", "رُقّي": "yükseltildi:", "أُعيدت": "Geri alındı:", "حلقة إلى مستواها السابق": "halka önceki seviyesine", "رفضت قاعدة البيانات رفع المستوى:": "Veritabanı seviye yükseltmeyi reddetti:", "رفضت قاعدة البيانات التراجع:": "Veritabanı geri almayı reddetti:", "العمر الحالي": "Mevcut yaş", "أقل من شهر": "1 aydan az", "فُتح التطبيق بالوضع الآمن لأن الفتح السابق لم يكتمل. النصوص والألوان المخصصة معطّلة مؤقتاً.": "Uygulama, önceki açılış tamamlanmadığı için güvenli modda açıldı. Özel metinler ve renkler geçici olarak devre dışı.", "تراجع عن الرفع": "Yükseltmeyi geri al"});
+/* ترجمة الخريطة ووظيفتي */
+(function(N){for(var k in N)if(!(k in TR))TR[k]=N[k];})({"خريطة رحلتي": "Yolculuk haritam", "رحلة الرشيدي": "Reşidi yolculuğu", "رحلة القرآن كاملاً": "Kur'an'ın tamamı yolculuğu", "المحطات المكتملة": "Tamamlanan duraklar", "الأجزاء المكتملة": "Tamamlanan cüzler", "الصفحات": "Sayfalar", "الصفحة": "Sayfa", "العودة إلى الخريطة": "Haritaya dön", "عرض كل المحطات": "Tüm durakları göster", "عرض كل الأجزاء الثلاثين": "30 cüzün tamamını göster", "أحسنت! تقدّمت خطوات جديدة": "Aferin! Yeni adımlar attın", "السابق": "Önceki", "التالي": "Sonraki", "المحطة": "Durak", "الجزء": "Cüz", "ما شاء الله! أتممت هذه المرحلة": "Maşallah! Bu aşamayı tamamladın", "ابدأ خطوتك الأولى": "İlk adımını at", "الصفحات الباقية للوصول إلى الكأس": "Kupaya kalan sayfa", "خطوتك التالية": "Sıradaki adım", "تحتاج إعادة": "Tekrar gerekli", "أتممتها": "Tamamlandı", "لم تُسمَّع بعد": "Henüz okunmadı", "اضغط أي خطوة لترى تفاصيلها": "Ayrıntı için bir adıma dokun", "القرآن الكريم": "Kur'an-ı Kerim", "الرشيدي": "Reşidi", "الخريطة والوظائف": "Harita ve ödevler", "إعداد خريطة الطالب ووظيفتي ومتابعتها": "Öğrenci haritası ve ödev ayarları", "الإعدادات": "Ayarlar", "إظهار خريطة رحلتي للطالب": "Yolculuk haritasını öğrenciye göster", "تفعيل قسم وظيفتي": "Ödevim bölümünü etkinleştir", "الاحتفال عند التقدم": "İlerlemede kutlama", "إظهار الأوسمة": "Rozetleri göster", "عدد صفحات الرشيدي": "Reşidi sayfa sayısı", "عدد الصفحات في محطة الرشيدي": "Reşidi durağındaki sayfa sayısı", "ترتيب أجزاء القرآن": "Cüz sıralaması", "تلقائي حسب حفظ الطالب": "Öğrencinin ezberine göre otomatik", "من الجزء 1": "1. cüzden", "من الجزء 30": "30. cüzden", "رسالة تشجيعية للطلاب (اختياري)": "Öğrencilere teşvik mesajı (isteğe bağlı)", "حفظ": "Kaydet", "وظائف الطلاب": "Öğrenci ödevleri", "الوظائف": "Ödevler", "معاينة خريطة طالب": "Öğrenci haritasını önizle", "اختر الطالب": "Öğrenci seçin", "الخريطة مخفية عن الطلاب حالياً.": "Harita şu anda öğrencilere gizli.", "حُفظت إعدادات الخريطة": "Harita ayarları kaydedildi", "غير مصرّح": "Yetkisiz", "وظيفتي": "Ödevim", "وظيفة": "Ödev", "تصوير وإرسال": "Fotoğraf çek ve gönder", "لا توجد وظيفة مطلوبة الآن.": "Şu anda istenen ödev yok.", "إرسال صورة وظيفة أخرى": "Başka bir ödev fotoğrafı gönder", "راجعها المعلم": "Öğretmen inceledi", "وصلت للمعلم": "Öğretmene ulaştı", "تُحذف بعد": "Silinmesine kalan", "يوماً": "gün", "تُحذف الصور تلقائياً بعد": "Fotoğraflar otomatik silinir:", "اطلب وظيفة وراجع صور الطلاب": "Ödev isteyin ve fotoğrafları inceleyin", "طلب وظيفة": "Ödev iste", "الوظائف المستلمة": "Alınan ödevler", "تمت المراجعة": "İncelendi", "جديدة": "Yeni", "مراجعة": "İncele", "لم تصل وظائف بعد.": "Henüz ödev gelmedi.", "جارٍ إرسال الوظيفة…": "Ödev gönderiliyor…", "وصلت وظيفتك إلى المعلم ✅": "Ödevin öğretmene ulaştı ✅", "تعذّر الإرسال: ": "Gönderilemedi: ", "لا يوجد معلم مرتبط بحسابك بعد.": "Hesabınıza bağlı öğretmen yok.", "كل الطلاب": "Tüm öğrenciler", "الطالب": "Öğrenci", "الوظيفة المطلوبة": "İstenen ödev", "اكتب الوظيفة المطلوبة.": "İstenen ödevi yazın.", "لا يوجد طلاب في حلقاتك.": "Halkalarınızda öğrenci yok.", "أُرسلت الوظيفة إلى": "Ödev gönderildi:", "صورة الوظيفة": "Ödev fotoğrafı", "مراجعة وظيفة": "Ödev incelemesi", "ملاحظتك للطالب (اختياري)": "Öğrenciye notunuz (isteğe bağlı)", "وظيفة جديدة من": "Yeni ödev:", "وظيفة مطلوبة منك": "Sizden istenen ödev", "لا توجد حلقة مربوطة بحسابك. اطلب من المشرف ربطك بحلقة أولاً.": "Hesabınıza bağlı halka yok. Önce yöneticiden sizi bir halkaya bağlamasını isteyin.", "اختر الحلقة.": "Halka seçin.", "— اختر الحلقة —": "— Halka seçin —", "قسم وظيفتي معطّل من الإدارة.": "Ödev bölümü yönetim tarafından kapatıldı.", "الخريطة": "Harita"});
 var AL=/[\u0600-\u06FF]/, EX=Object.create(null), BK=Object.create(null);
 Object.keys(TR).forEach(function(k){ EX[k]=TR[k];
   if(k.length>=3){ var m=/[\u0600-\u06FF]+/.exec(k); if(m){ (BK[m[0]]=BK[m[0]]||[]).push({k:k,o:m.index}); } } });
