@@ -27,6 +27,7 @@ window.__hbErrs=[];
 (function(){
   function add(kind,msg,src){
     try{
+      if(/ResizeObserver loop|^Script error\.?$|AbortError|play\(\) request was interrupted|The operation was aborted|Load failed$/i.test(String(msg||'')))return;
       window.__hbErrs.push({t:new Date().toISOString(),k:kind,m:String(msg||'').slice(0,400),s:String(src||'').slice(0,200)});
       if(window.__hbErrs.length>12)window.__hbErrs.shift();
       window.dispatchEvent(new CustomEvent('hb-error'));
@@ -1072,7 +1073,7 @@ var RLESSONS=57;
 var COLS=['regions','centers','halaqat','students','enrollments','teachers','supervisors',
           'books','lessons','attendance','tattendance',
           'prog','tevals','certificates','studentnotes','sessions','recordings','depts','homework',
-          'msglog','msgsched','notifications','exams','rashidiExams','editRequests','tickets','mgrades','announcements','surveyAnswers','leaveReqs','tlate','tcourses','tcresults','tckeys','library','vwatch'];
+          'msglog','msgsched','notifications','exams','rashidiExams','editRequests','tickets','mgrades','announcements','surveyAnswers','leaveReqs','tlate','tcourses','tcresults','tckeys','library'];
 var LIMIT=300;
 /* ============================================================
    الإعدادات الافتراضية
@@ -1504,7 +1505,6 @@ function applyScope(){
     tcourses:isStu?[]:R('tcourses'),
     tckeys:(role==='am')?R('tckeys'):[],
     library:R('library'),
-    vwatch:R('vwatch').filter(function(x){return x.createdBy===myId||(!isStu&&x.studentId&&St[x.studentId]);}),
     tcresults:isStu?[]:R('tcresults').filter(function(x){return x.by===myId||(role!=='teacher'&&((x.teacherId&&Tt[x.teacherId])||(x.centerId&&cs[x.centerId])));}),
     msglog:R('msglog'),msgsched:R('msgsched'),notifications:R('notifications').filter(function(n){return n.by===myId;}).map(function(n){var i=String(n.id||''),k=i.lastIndexOf('~');return k>0?Object.assign({},n,{id:i.slice(0,k)}):n;}),
     announcements:R('announcements').filter(function(a){return a.createdBy===myId||(annHome&&window.__annVisible(a,role,annHome));}),
@@ -2844,9 +2844,16 @@ if(!ACT.newEnroll)ACT.newEnroll=function(){toast('سيُفعَّل في الجز
 var SRVNEXT={};   /* أعلى أرقام من الخادم (يراها كل الجدول لا نطاق المستخدم فقط) */
 function srvNextRefresh(){
   try{ if(typeof SB==='undefined'||!SB.client) return Promise.resolve(); }catch(e){ return Promise.resolve(); }
-  return SB.client.rpc('next_ids').then(function(r){ if(r&&r.data&&typeof r.data==='object') SRVNEXT=r.data; },function(){}).catch(function(){});
+  return SB.client.rpc('next_ids').then(function(r){ if(r&&r.data&&typeof r.data==='object'&&!r.error){ SRVNEXT=r.data; SRVNEXT.__ok=1; return true; } SRVNEXT.__ok=0; return false; },function(){ SRVNEXT.__ok=0; return false; }).catch(function(){ SRVNEXT.__ok=0; return false; });
 }
-function srvNextThen(fn){ srvNextRefresh().then(fn,fn); }
+/* من يرى جدول الطلاب كاملاً؟ غير هؤلاء (معلم/مشرف/مدير منطقة…) لا يصحّ أن يُولَّد رقمهم من نطاقهم المحدود. */
+function srvNextNeeded(){ try{ return S.mode==='shared'&&myRole()!=='gm'&&myRole()!=='admin'; }catch(e){ return false; } }
+function srvNextThen(fn){
+  srvNextRefresh().then(function(ok){
+    if(!ok&&srvNextNeeded()){ toast('تعذّر جلب آخر رقم ذاتي من الخادم، فلم يُفتح النموذج لتفادي تكرار الأرقام. تأكد من الاتصال، وأن ملف SQL رقم 52 مُنفَّذ في Supabase.'); return; }
+    fn();
+  });
+}
 function nextSelfNo(prefix){
   var all=[].concat(ALL('students'), ALL('teachers'), ALL('supervisors'))
     .map(function(x){
@@ -3950,7 +3957,7 @@ function vPortal(){
   }
   var myRecs=(S.recordings||[]).filter(function(r){return r.studentId===sid;}).sort(function(a,b){return (b.ts||0)-(a.ts||0);}).slice(0,5);
   if(myRecs.length)h+='<div class="list" style="margin-top:10px">'+myRecs.map(function(r){
-    return '<div class="li"><div>'+(r.page?'<b>صفحة '+esc(r.page)+'</b> · ':'')+'<small>'+esc(r.date)+' · '+esc(r.duration)+' ثانية · أُرسل للمعلم</small></div>'+
+    return '<div class="li"><div>'+(r.page?'<b>صفحة '+esc(r.page)+'</b> · ':'')+'<small>'+esc(r.date)+' · '+esc(r.duration)+' ثانية · أُرسل للمعلم'+(r.fbTs?'':' · بانتظار تقييم المعلم')+'</small>'+recFbHtml(r)+'</div>'+
       '<audio controls preload="none" style="max-width:200px"><source src="'+esc(r.dataUrl)+'"></audio></div>';
   }).join('')+'</div>';
   h+='</div>';
@@ -6640,13 +6647,13 @@ VIEWS.tickets=function(){
     b.style.cssText='position:fixed;inset-inline-start:10px;bottom:calc((var(--tbh,64px)) + env(safe-area-inset-bottom,0px));z-index:120;max-width:calc(100vw - 20px);'+
       'display:flex;gap:6px;align-items:center;padding:3px 4px 3px 10px;border-radius:999px;'+
       'background:#7a1f1f;color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.25);font-size:12px';
-    b.innerHTML='<span>⚠ مشكلة</span>'+
+    b.innerHTML='<span id="probMsg">⚠ مشكلة</span>'+
       '<span style="display:flex;gap:4px;align-items:center"><button type="button" data-act="reportProblem" style="border:0;border-radius:999px;padding:4px 10px;background:#fff;color:#7a1f1f;font-weight:700;font-size:12px;cursor:pointer">تواصل مع الدعم</button>'+
       '<button type="button" data-act="dismissProblem" aria-label="إغلاق" style="border:0;background:none;color:#fff;font-size:16px;line-height:1;padding:0 4px;cursor:pointer">×</button></span>';
     document.body.appendChild(b);
     return b;
   }
-  function show(){var b=bar();b.hidden=false;}
+  function show(){var b=bar();b.hidden=false;var e=(window.__hbErrs||[]).slice(-1)[0],m=document.getElementById('probMsg');if(m&&e)m.textContent='⚠ '+String(e.m).slice(0,80);}
   window.addEventListener('hb-error',function(){if(document.body)show();});
   // شاشة تحميل عالقة
   setTimeout(function(){
@@ -11517,7 +11524,7 @@ function vRecordings(){
     '</select>'+
   '</div>';
   if(!sid){
-    return h + emptyBox('اختر طالباً','بعد الاختيار تظهر التسجيلات السابقة وزر التسجيل.','');
+    return h + recPendingHtml() + emptyBox('اختر طالباً','بعد الاختيار تظهر التسجيلات السابقة وزر التسجيل.','');
   }
   var recordings = S.recordings.filter(function(r){ return r.studentId === sid; })
     .sort(function(a,b){ return (b.ts||0) - (a.ts||0); });
@@ -11565,9 +11572,10 @@ function vRecordings(){
         '<div>'+
           (r.page?'<b>صفحة '+esc(r.page)+'</b> · ':'')+
           '<span class="pill acc">'+esc({tilawa:'تلاوة', new:'حفظ جديد', review:'مراجعة', rash:'رشيدي'}[r.type]||r.type)+'</span>'+
-          '<small>'+esc(r.date)+' · '+r.duration+' ثانية'+(r.note?' · '+esc(r.note):'')+'</small>'+
+          '<small>'+esc(r.date)+' · '+r.duration+' ثانية'+(r.note?' · '+esc(r.note):'')+'</small>'+recFbHtml(r)+
         '</div>'+
         '<div class="btns">'+
+          '<button type="button" class="btn" data-act="recFb" data-id="'+r.id+'">'+(r.fbTs?'تعديل التقييم':'ملاحظة / تقييم')+'</button>'+
           '<audio controls preload="none" style="max-width:200px">'+
             '<source src="'+esc(r.dataUrl)+'">'+
           '</audio>'+
@@ -24047,7 +24055,14 @@ function libBlocked(d){ if(!d) return false; var t = vNorm([d.title, d.author, d
 var VID_SEED = [
   {group: 'الحديث — الصحاح والسنن', title: 'الأربعون النووية', author: 'د. محمود خليفة الأزهري', url: 'https://www.youtube.com/playlist?list=PLoOM3_tUanQmlT03TSpujLUkpIVCUbuLs'},
   {group: 'العقيدة', title: 'جوهرة التوحيد', author: 'الشيخ مصطفى زغلول', url: 'https://www.youtube.com/playlist?list=PLyKSKLsF2ArS83DCNWvtxWK6YTiKuvl23'},
-  {group: 'الفقه الشافعي', title: 'سفينة النجاة', author: 'السيد عبد الله الجفري', url: 'https://www.youtube.com/playlist?list=PLTHB4OPW4lBt3yYmQN99AIabyo9GEDNab'}
+  {group: 'الفقه الشافعي', title: 'سفينة النجاة', author: 'السيد عبد الله الجفري', url: 'https://www.youtube.com/playlist?list=PLTHB4OPW4lBt3yYmQN99AIabyo9GEDNab'},
+  {group: 'النحو', title: 'الأجرومية', author: 'د. طارق حمدي', url: 'https://www.youtube.com/playlist?list=PLBY2Qlgtu-LoteZ70o4MQA6HY2i6yz4aT'},
+  {group: 'أصول الفقه وقواعده', title: 'الورقات', author: 'د. محمد سرور', url: 'https://www.youtube.com/playlist?list=PLzBn1rTQyOqV569eqHzkbNXb05tUF_3lI'},
+  {group: 'علوم الحديث', title: 'المنظومة البيقونية', author: 'الشيخ ماجد الحموي', url: 'https://www.youtube.com/playlist?list=PLg2p65v55oBljlpfmHINqBPTs4uhZdqW0'},
+  {group: 'الفقه المالكي', title: 'متن الأخضري', author: 'د. حسن بن داود بوقليل', url: 'https://www.youtube.com/playlist?list=PLMlO00UlW40MCpUL4mPfTZ_PtzS5EINHP'},
+  {group: 'التزكية والأخلاق', title: 'الحكم العطائية', author: 'الشيخ محمد صالح المرابع', url: 'https://www.youtube.com/playlist?list=PLQtPEQcFOMBb-l7FRBPMRQY_yyMDI99Xu'},
+  {group: 'العقيدة', title: 'متن السنوسية', author: 'د. علي صالح', url: 'https://www.youtube.com/playlist?list=PL5004EFE9760BCBED'},
+  {group: 'الحديث — الصحاح والسنن', title: 'رياض الصالحين', author: 'د. محمد الصغير', url: 'https://www.youtube.com/playlist?list=PLqm4eKZ6hGSAtDi1dU0F3usgWZcB4A8d-'}
 ];
 function vidSeedList(){
   var out = VID_SEED.slice();
@@ -24087,8 +24102,8 @@ function vtPut(id, rec){
   if(Data.db && SB.client && SB.user){   /* حفظ مباشر دون إعادة رسم الصفحة حتى لا يُقطع المشغّل */
     return SB.client.from('docs').upsert({col: 'vwatch', id: id, data: rec, updated_at: new Date().toISOString(), updated_by: SB.user.id}).then(function(r){ if(r.error) throw r.error; });
   }
-  if(!Data.local.vwatch) Data.local.vwatch = {};
-  Data.local.vwatch[id] = Object.assign({}, rec); Data.saveLocal(); return Promise.resolve();
+  try{ if(!Data.local.vwatch) Data.local.vwatch = {}; Data.local.vwatch[id] = Object.assign({}, rec); Data.saveLocal(); }catch(e){}
+  return Promise.resolve();
 }
 
 /* ---------- المشغّل المتتبَّع ---------- */
@@ -24142,7 +24157,7 @@ function vtTick(){
   if(!vid || !dur) return;
   if(vid !== V.cur){
     vtSave(); V.cur = vid; V.last = -1; V.title = vd.title || '';
-    var old = find('vwatch', vtMe() + '~' + vid) || {};
+    var old = vwAll().filter(function(x){ return x.id === vtMe() + '~' + vid; })[0] || {};
     V.rec = {cov: old.cov || '', secs: num(old.secs), first: old.first || 0, pos: num(old.pos), dur: dur};
   }
   var r = V.rec, len = Math.ceil(dur / VT_BUCKET), c = r.cov || '';
@@ -24197,7 +24212,23 @@ function vidSubTabs(cur){
   return '<div class="tabs vl-sub" role="group">' + [['browse', 'شروح الكتب'], ['stats', lab]].map(function(t){ return '<button type="button" data-act="vidTab" data-k="' + t[0] + '" aria-pressed="' + (cur === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>';
 }
 ACT.vidTab = function(d){ S.ui.vTab = d.k || 'browse'; render(); };
+var VWL = {t: 0};
+function vwLoad(){
+  try{
+    if(S.mode === 'shared' && SB.client && SB.user){
+      if(Date.now() - VWL.t < 60000) return; VWL.t = Date.now();
+      var me = SB.user.id, full = (myRole() === 'gm' || myRole() === 'admin');
+      SB.client.from('docs').select('id,data').eq('col', 'vwatch').limit(5000).then(function(r){
+        if(!r || r.error || !r.data) return;
+        var rows = r.data.map(function(x){ return Object.assign({id: x.id}, x.data); }).filter(function(x){ return full || x.createdBy === me || (x.studentId && D.sMap[x.studentId]); });
+        var before = vwAll().length; S.vwatch = rows;
+        if(rows.length !== before && S.view === 'library') render();
+      }, function(){});
+    } else if(Data.local && Data.local.vwatch){ S.vwatch = Object.keys(Data.local.vwatch).map(function(k){ return Object.assign({id: k}, Data.local.vwatch[k]); }); }
+  }catch(e){}
+}
 function vidView(){
+  vwLoad();
   var mgr = libMgr(), q = String(S.ui.libq || '').trim().toLowerCase(), g = S.ui.libG || '', tab = S.ui.vTab || 'browse';
   var btns = mgr ? '<button type="button" class="btn pri" data-act="vidAdd" data-g="' + esc(g) + '">+ شرح مرئي</button> <button type="button" class="btn" data-act="libBulk" data-g="' + esc(g) + '">+ عدة روابط</button>' : '';
   var h = vh('المكتبة العلمية', 'شروح الكتب بالفيديو، مرتّبة حسب الفن — تُشاهَد داخل التطبيق وتُحتسب مشاهدتك تلقائيًا', btns) + libSecTabs('video') + vidSubTabs(tab);
@@ -24295,6 +24326,41 @@ ACT.vsXlsx = function(){
     {name: 'التفاصيل', head: ['الاسم', 'الكتاب / السلسلة', 'المقطع', 'مدة المقطع (دقيقة)', 'المُشاهَد (دقيقة)', 'النسبة %', 'مكتمل', 'آخر مشاهدة'],
       rows: rows.map(function(x){ return [x.name || '', x.lt || '', x.vt || '', mn(x.dur), mn(vwUniq(x)), num(x.pct), x.done ? 'نعم' : 'لا', vtDate(x.last)]; })}
   ]);
+};
+
+
+/* ============================================================
+   v91) تقييم المعلم لتسجيلات الطلاب الصوتية (ملاحظة + نجوم)
+   ============================================================ */
+function recStars(n){ n = Math.max(0, Math.min(5, num(n))); return n ? '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n) : ''; }
+function recFbHtml(r){
+  if(!r || !r.fbTs) return '';
+  return '<div class="note" style="margin-top:4px">' + (r.fbRate ? '<b style="color:#B7791F">' + recStars(r.fbRate) + '</b> ' : '') + (r.fbNote ? esc(r.fbNote) : '') + ' <small>— المعلم · ' + esc(vtDate(r.fbTs)) + '</small></div>';
+}
+function recPendingHtml(){
+  var me = SB.user ? SB.user.id : 'local';
+  var rows = (S.recordings || []).filter(function(r){ return !r.fbTs && r.by && r.by !== me; }).sort(function(a, b){ return (b.ts || 0) - (a.ts || 0); }).slice(0, 20);
+  if(!rows.length) return '';
+  return '<div class="card"><h2>تسجيلات الطلاب بانتظار تقييمك (' + rows.length + ')</h2><div class="list">' + rows.map(function(r){
+    return '<div class="li"><div><b>' + esc(sName(r.studentId)) + '</b>' + (r.page ? ' · صفحة ' + esc(r.page) : '') + '<small>' + esc(r.date) + ' · ' + esc(r.duration) + ' ثانية</small></div>' +
+      '<div class="btns"><audio controls preload="none" style="max-width:200px"><source src="' + esc(r.dataUrl) + '"></audio>' +
+      '<button type="button" class="btn pri" data-act="recFb" data-id="' + esc(r.id) + '">ملاحظة / تقييم</button></div></div>';
+  }).join('') + '</div></div>';
+}
+ACT.recFb = function(d){
+  var r = find('recordings', d.id); if(!r) return;
+  M.push({title: 'ملاحظة وتقييم على التسجيل', values: {rate: String(r.fbRate || ''), note: r.fbNote || ''},
+    fields: [
+      {k: 'rate', l: 'التقييم', t: 'select', o: [['', 'بدون تقييم'], ['5', 'ممتاز ★★★★★'], ['4', 'جيد جدًا ★★★★'], ['3', 'جيد ★★★'], ['2', 'يحتاج تحسينًا ★★'], ['1', 'يحتاج إعادة ★']]},
+      {k: 'note', l: 'ملاحظتك للطالب', t: 'textarea', full: 1}
+    ],
+    submit: function(x){
+      var rate = num(x.rate) || 0, note = String(x.note || '').trim();
+      if(!rate && !note) return 'اكتب ملاحظة أو اختر تقييمًا.';
+      var nd = Object.assign({}, r); delete nd.id;
+      nd.fbRate = rate; nd.fbNote = note; nd.fbBy = SB.user ? SB.user.id : 'local'; nd.fbTs = Date.now();
+      return Data.put('recordings', r.id, nd).then(function(){ toast('أُرسل تقييمك للطالب'); });
+    }});
 };
 
 /* ============================================================
