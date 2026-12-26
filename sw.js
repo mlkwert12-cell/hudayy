@@ -1,17 +1,33 @@
 /* غيّر رقم النسخة عند كل رفع جديد ليصل التحديث للمستخدمين */
-const VERSION = 'v98';
-const CACHE = 'anwar-' + VERSION;
-const FONTS = 'anwar-fonts';   // الخطوط: تُحفظ بشكل دائم ولا تُحذف مع تحديث النسخة
-const LIBS = 'anwar-libs';     // مكتبات CDN (Supabase وExcel…): تعمل دون اتصال بعد أول تحميل
+const VERSION = 'v99';
+const CACHE = 'fursan-' + VERSION;
+const FONTS = 'fursan-fonts';   // الخطوط: تُحفظ بشكل دائم ولا تُحذف مع تحديث النسخة
+const LIBS = 'fursan-libs';     // مكتبات CDN (Supabase وExcel…): تعمل دون اتصال بعد أول تحميل
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-app-192.png', 'wm.png', 'brand/fursan_bg.jpg', 'brand/fursan_pattern_light.png', 'brand/fursan_pattern_dark.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return Promise.all(SHELL.map(function (u) { return c.add(u).catch(function () { /* ملف مفقود لا يُفشل التثبيت */ }); })); }).then(function () { return self.skipWaiting(); }));
 });
+// ننقل الخطوط والمكتبات المحفوظة بالاسم القديم قبل حذفه، كي يبقى العمل دون اتصال
+function moveCache(from, to) {
+  return caches.has(from).then(function (yes) {
+    if (!yes) return;
+    return caches.open(from).then(function (a) {
+      return caches.open(to).then(function (b) {
+        return a.keys().then(function (reqs) {
+          return Promise.all(reqs.map(function (q) { return a.match(q).then(function (res) { return res && b.put(q, res); }); }));
+        });
+      });
+    }).then(function () { return caches.delete(from); });
+  }).catch(function () { /* إن تعذّر النقل يبقى القديم للمحاولة القادمة */ });
+}
 self.addEventListener('activate', function (e) {
   e.waitUntil(
-    caches.keys().then(function (ks) {
-      return Promise.all(ks.filter(function (k) { return k.indexOf('anwar-') === 0 && k !== CACHE && k !== FONTS && k !== LIBS; }).map(function (k) { return caches.delete(k); }));
+    Promise.all([moveCache('anwar-fonts', FONTS), moveCache('anwar-libs', LIBS)]).then(function () { return caches.keys(); }).then(function (ks) {
+      return Promise.all(ks.filter(function (k) {
+        var oldShell = k.indexOf('anwar-v') === 0, stale = k.indexOf('fursan-') === 0 && k !== CACHE && k !== FONTS && k !== LIBS;
+        return oldShell || stale;
+      }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
 });

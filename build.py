@@ -25,7 +25,7 @@ ASSETS = {
 }
 def data_uri(rel):
     return 'data:image/png;base64,' + base64.b64encode((root/rel).read_bytes()).decode('ascii')
-URIS = {tag: data_uri(rel) for tag, rel in ASSETS.items()}
+URIS = {tag: data_uri(rel) for tag, rel in ASSETS.items() if (root/rel).exists()}
 
 m = json.load(open(root/'src/manifest.json', encoding='utf-8'))
 def rd(p):
