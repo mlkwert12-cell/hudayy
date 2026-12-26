@@ -901,7 +901,7 @@ th{background:var(--accent-soft);color:var(--accent-strong);border-bottom:1px so
   setTimeout(kill,12000);                                   /* شبكة أمان */
   if(!el)return;
   var st=document.getElementById('sp-st');
-  st.style.transform='scale('+Math.min(window.innerWidth/390,window.innerHeight/620,1.5)+')';
+  st.style.transform='scale('+0.7*Math.min(window.innerWidth/390,window.innerHeight/620,1.4)+')';
   function $(k){return document.getElementById('sp-'+k);}
   function cl(v){return Math.max(0,Math.min(1,v));}
   function ease(v){return 1-Math.pow(1-cl(v),3);}
