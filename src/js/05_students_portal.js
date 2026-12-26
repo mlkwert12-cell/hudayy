@@ -392,7 +392,7 @@ function openProfile(sid){
         '<div><small>الحضور</small><b>'+(tot?Math.round(pt.p/tot*100)+'%':'—')+'</b></div>'+
       '</div>';
       h+='<div class="btns">'+
-        ''+
+        (myLevel()>=2?'<button type="button" class="btn sm" data-act="fuReport" data-sid="'+sid+'">تقرير ولي الأمر (واتساب)</button>':'')+
         (s.track==='الرشيدي'?
           '<button type="button" class="btn sm" data-act="nav" data-v="rash">'+ico('quranbook')+'سجل الرشيدي</button>':'')+
       '</div>';
