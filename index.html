@@ -3995,7 +3995,7 @@ function vJourney(){
     '<div class="fld"><label>ترتيب أجزاء القرآن</label><select name="order">'+selOpts([['auto','تلقائي حسب حفظ الطالب'],['from1','من الجزء 1'],['from30','من الجزء 30']],c.order)+'</select></div>'+
     '<div class="fld"><label>رسالة تشجيعية للطلاب (اختياري)</label><input name="msg" maxlength="160" value="'+esc(c.msg)+'"></div>'+
     '</div><div class="btns" style="margin-top:10px"><button type="button" class="btn pri" data-act="jmSave">حفظ</button>'+
-    '<button type="button" class="btn" data-act="nav" data-v="hwphotos">وظائف الطلاب</button></div></form>'+
+    '</div></form>'+
     '<div class="card"><h2>معاينة خريطة طالب</h2><select data-bind="jmAdminSid">'+
     selOpts([['','اختر الطالب']].concat(list.map(function(s){return [s.id,s.name];})),sid)+'</select></div>';
   if(sid&&D.sMap[sid])h+=c.map?jmHtml(sid):'<p class="note">الخريطة مخفية عن الطلاب حالياً.</p>';
