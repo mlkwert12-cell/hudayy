@@ -195,6 +195,7 @@ function sbUsersCard(){
   var h = '<div class="card"><h2>المستخدمون'+(pending?' <span class="pill warn">'+pending+' بانتظار</span>':'')+'</h2>'+
     '<p class="note">«عرض فقط» يقرأ. «معلم» يضيف طلاباً ويسجّل حصصه. «مشرف» يدير الكتب والحصص. «مدير منطقة» يدير مناطق. «مدير عام» كل شيء.</p>'
   if(myLevel()>=3) h += '<div class="btns" style="margin:8px 0"><button type="button" class="btn" data-act="credBulk">إصدار كلمات جديدة للحسابات ذات كلمة المرور المبدئية</button></div>';
+  if(canPurge()) h += '<div class="btns" style="margin:8px 0"><button type="button" class="btn danger" data-act="purgeHw">حذف صور الوظائف نهائياً</button></div>';
   if(typeof vaSearchBox==='function') h += vaSearchBox();
   if(!users.length){
     h += '<p class="note">لا يوجد مستخدمون بعد.</p>';
@@ -211,7 +212,8 @@ function sbUsersCard(){
       {h:'', a:1, f:function(u){
         if(u.id===me.id) return '';
         return (typeof vaBtns==='function'?vaBtns(u):'')+' <button type="button" class="btn" data-act="setUserPw" data-id="'+esc(u.id)+'">كلمة مرور جديدة</button> '+
-          '<button type="button" class="btn" data-act="toggleUserActive" data-id="'+esc(u.id)+'">'+(u.disabled?'تفعيل':'تعطيل')+'</button>';
+          '<button type="button" class="btn" data-act="toggleUserActive" data-id="'+esc(u.id)+'">'+(u.disabled?'تفعيل':'تعطيل')+'</button>'+
+          ((canPurge()&&u.role!=='admin'&&(u.role!=='gm'||myRole()==='admin'))?' <button type="button" class="btn danger" data-act="delUser" data-id="'+esc(u.id)+'">حذف نهائي</button>':'');
       }}
     ], users);
   }
