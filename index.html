@@ -4033,14 +4033,11 @@ function jmHtml(sid){
   var cfg=jmCfg(); if(!cfg.map)return '';
   if(S.ui.jmSid!==sid){S.ui.jmSid=sid;S.ui.jmTab=S.ui.jmSel=S.ui.jmPage=null;S.ui.jmAll=false;}
   var s=D.sMap[sid]||{};
-  var tab=S.ui.jmTab||(s.track==='الرشيدي'?'r':'q'),isR=tab==='r';
+  var tab=s.track==='الرشيدي'?'r':'q',isR=tab==='r';   /* مسار الطالب من ملفه فقط */
   var d=jmData(sid,tab),fresh=jmFresh(sid,tab,d);
   var x=d.list.filter(function(y){return y.key===S.ui.jmSel;})[0]||d.cur;
   var at=d.list.indexOf(x),unit=isR?'المحطة':'الجزء';
   var h='<div class="card jm" id="jmap"><h2>خريطة رحلتي</h2>'+
-    '<div class="jm-tabs">'+[['q','القرآن الكريم'],['r','الرشيدي']].map(function(t){
-      return '<button type="button" class="btn'+(tab===t[0]?' pri':'')+'" data-act="jmTab" data-t="'+t[0]+'" aria-pressed="'+(tab===t[0])+'">'+t[1]+'</button>';
-    }).join('')+'</div>'+
     '<div class="jm-hero"><div class="jm-row"><span>'+(isR?'رحلة الرشيدي':'رحلة القرآن كاملاً')+'</span><b>'+d.pct+'%</b></div>'+
       '<div class="jm-segs">'+d.list.map(function(y){
         return '<i class="'+(y.full?'f':y.done?'g':'')+(y===x?' c':'')+'"></i>';
@@ -4073,7 +4070,6 @@ function jmHtml(sid){
   return h+'</div>';
 }
 function jmRedraw(){var el=document.getElementById('jmap'); if(el)el.outerHTML=jmHtml(S.ui.jmSid);}
-ACT.jmTab=function(d){S.ui.jmTab=d.t;S.ui.jmSel=S.ui.jmPage=null;S.ui.jmAll=false;jmRedraw();};
 ACT.jmAll=function(){S.ui.jmAll=!S.ui.jmAll;jmRedraw();};
 ACT.jmOpen=function(d){S.ui.jmSel=Number(d.k);S.ui.jmPage=null;S.ui.jmAll=false;jmRedraw();};
 ACT.jmPage=function(d){S.ui.jmPage=Number(d.k);jmRedraw();};
