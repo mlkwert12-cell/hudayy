@@ -507,9 +507,9 @@ boot=function(){
   }
   /* فتح فوري: نعرض آخر نسخة محفوظة (لنفس المستخدم) فورًا ثم يكتمل التحميل الحقيقي في الخلفية */
   var skip=false; try{ skip=sessionStorage.getItem('hb_nofast')==='1'; sessionStorage.removeItem('hb_nofast'); }catch(e){}
-  /* الفتح الفوري من اللقطة معطّل افتراضيًا: لا نُظهر واجهة قبل اكتمال الجلسة (شاشة البدء تغطي التطبيق حتى تجهز البيانات). للتفعيل: localStorage.hbFast='1' */
+  /* الفتح الفوري من اللقطة مفعّل للجميع (قرار المالك): تُعرض آخر نسخة محفوظة ثم تتحدّث في الخلفية. لإيقافه على جهاز: ?fast=0 ولإعادته: ?fast=1 */
   if(window.__HB_SAFE){ if(window.__HB_SAFE_AUTO) setTimeout(function(){ try{ toast('فُتح التطبيق بالوضع الآمن لأن الفتح السابق لم يكتمل. النصوص والألوان المخصصة معطّلة مؤقتاً.'); }catch(e){} },2500); return __ed_boot(); }
-  var fastOn=false; try{ fastOn=localStorage.getItem('hbFast')==='1'; }catch(e){}
+  var fastOn=true; try{ var fq=/[?&]fast=([01])(&|$)/.exec(location.search||''); if(fq) localStorage.setItem('hbFast',fq[1]); fastOn=localStorage.getItem('hbFast')!=='0'; }catch(e){}
   if(!fastOn||skip||!ed_hasAuthKey()){ return __ed_boot(); }
   ed_snapLoad().then(function(snap){
     try{
