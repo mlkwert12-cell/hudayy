@@ -18952,11 +18952,19 @@ function pushB64(s){
   var p='='.repeat((4-s.length%4)%4), b=(s+p).replace(/-/g,'+').replace(/_/g,'/'), r=atob(b), u=new Uint8Array(r.length);
   for(var i=0;i<r.length;i++)u[i]=r.charCodeAt(i); return u;
 }
+/* المفتاح العام من دالة الإرسال نفسها، فيتطابق دائماً مع مفتاحها الخاص */
+function pushServerKey(){
+  if(!SB.client.functions)return Promise.resolve(PUSH_KEY);
+  return SB.client.functions.invoke('send-push',{method:'GET'}).then(function(r){
+    return (r&&r.data&&r.data.publicKey)||PUSH_KEY;
+  },function(){return PUSH_KEY;});
+}
 function pushSubscribe(){
   if(!pushSupported()||!SB.client||!SB.user)return Promise.resolve(false);
-  return navigator.serviceWorker.ready.then(function(reg){
+  return Promise.all([navigator.serviceWorker.ready,pushServerKey()]).then(function(x){
+    var reg=x[0],key=x[1];
     return reg.pushManager.getSubscription().then(function(sub){
-      var want=pushB64(PUSH_KEY);
+      var want=pushB64(key);
       if(sub){ var cur=sub.options&&sub.options.applicationServerKey; var same=cur&&new Uint8Array(cur).join()===want.join(); if(same)return sub; return sub.unsubscribe().then(function(){return null;}); }
       return null;
     }).then(function(sub){ return sub||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:want}); });
