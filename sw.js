@@ -1,5 +1,5 @@
 /* غيّر رقم النسخة عند كل رفع جديد ليصل التحديث للمستخدمين */
-const VERSION = 'v102';
+const VERSION = 'v103';
 const CACHE = 'fursan-' + VERSION;
 const FONTS = 'fursan-fonts';   // الخطوط: تُحفظ بشكل دائم ولا تُحذف مع تحديث النسخة
 const LIBS = 'fursan-libs';     // مكتبات CDN (Supabase وExcel…): تعمل دون اتصال بعد أول تحميل
