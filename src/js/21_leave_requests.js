@@ -243,9 +243,9 @@ VIEWS.leavereq=function(){
   var tab=S.ui.lvTab;
   if(!tabs.some(function(t){return t[0]===tab;}))tab=tabs[0][0];
   var rows=(S.leaveReqs||[]).filter(function(r){
-    if(tab==='teachers')return r.kind==='teacher';
+    if(tab==='teachers')return r.kind==='teacher'&&(r.status==='approved'||myRole()==='cs'||myRole()==='rm');
     if(tab==='mine')return r.kind==='teacher'&&r.teacherId===tid;
-    return r.kind==='student'&&(sup||r.teacherId===tid);
+    return r.kind==='student'&&(r.teacherId===tid||(sup&&r.status==='approved'));
   }).sort(lvByTs);
   var pend=rows.filter(function(r){return r.status==='pending';}).length;
   var f=S.ui.lvF||(pend?'pending':'all');
