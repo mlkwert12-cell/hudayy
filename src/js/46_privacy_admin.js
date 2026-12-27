@@ -15,18 +15,25 @@ function purgeErr(e){
   var m=String((e&&(e.message||e.code))||'');
   return /PGRST202|42883|schema cache|could not find/i.test(m)?'يلزم تشغيل ملف supabase/privacy_and_delete.sql في Supabase أولاً':m;
 }
-function purgeDone(msg){toast(msg);setTimeout(function(){location.reload();},1500);}
-function purgeRpc(fn,args){
+/* تحديث البيانات في مكانها دون إعادة تشغيل التطبيق */
+function purgeDone(msg){
+  toast(msg);
+  var p=(Data.db&&Data.db.reload)?Data.db.reload():null;
+  if(p)p.then(refresh,function(e){toast(errMsg(e));});
+  else setTimeout(function(){location.reload();},1500);
+}
+function purgeRpc(fn,args,after){
   SB.client.rpc(fn,args).then(function(r){
     if(r.error){toast('تعذّر الحذف: '+purgeErr(r.error));return;}
     purgeDone('تم الحذف النهائي');
+    if(after)after();
   });
 }
 var PURGE_NOTE=' ستُحذف كل بياناته من التطبيق ولا يمكن استرجاعها. شهاداته تبقى في «شهادات الحسابات المحذوفة».';
 ACT.delUser=function(d){
   if(!canPurge())return;
   var u=(SB.users||[]).filter(function(o){return o.id===d.id;})[0]; if(!u)return;
-  confirmBox('حذف الحساب نهائياً','الحساب: '+(u.name||u.email)+'.'+PURGE_NOTE,'حذف نهائي',function(){purgeRpc('admin_delete_user',{p_user:u.id});});
+  confirmBox('حذف الحساب نهائياً','الحساب: '+(u.name||u.email)+'.'+PURGE_NOTE,'حذف نهائي',function(){purgeRpc('admin_delete_user',{p_user:u.id},sbUsers);});
 };
 /* المدير العام والمبرمج: حذف الطالب أو المعلم من القوائم حذفٌ كامل */
 function purgePerson(kind,col,orig){

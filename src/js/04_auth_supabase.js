@@ -460,6 +460,7 @@ function sbAdapter(cl){
       cache.settings={main:settings||{}};
       loaded=true; this.seeded=true;
     },
+    reload:function(){return load();},
     start:function(){return load().then(listen);}
   };
 }
