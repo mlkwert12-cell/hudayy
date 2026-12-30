@@ -4,7 +4,7 @@
    • عن بُعد: اشتراك Web Push يُسجَّل في الخادم (SQL 30 + دالة send-push) فيصل الإشعار والتطبيق مغلق.
    ============================================================ */
 var PUSH_KEY='BCYaHSiTIGr303FmKixdgPtrCjapJNad9ohB6fnchRafVwaQWANBl_ACwrwKn_WmFm7JHIpaIu-z9wJYpQiruGE';
-var PUSH_ST={busy:false,synced:false};
+var PUSH_ST={busy:false,uid:'',tried:0,syncing:false,err:''};
 function pushSupported(){return !!(navigator.serviceWorker&&window.Notification&&window.PushManager);}
 function pushPerm(){return window.Notification?Notification.permission:'unsupported';}
 function pushSoundOn(){try{return localStorage.getItem('pushSound')!=='0';}catch(e){return true;}}
@@ -60,19 +60,28 @@ function pushServerKey(){
     return (r&&r.data&&r.data.publicKey)||PUSH_KEY;
   },function(){return PUSH_KEY;});
 }
+/* عامل الخدمة قد لا يكون مسجّلاً بعد (أو فشل تسجيله): نسجّله ولا ننتظره إلى الأبد */
+function pushReg(){
+  var sw=navigator.serviceWorker;
+  return sw.getRegistration().then(function(r){return r||sw.register('sw.js');}).then(function(){
+    return Promise.race([sw.ready,new Promise(function(res,rej){setTimeout(function(){rej(new Error('service worker timeout'));},15000);})]);
+  });
+}
 function pushSubscribe(){
   if(!pushSupported()||!SB.client||!SB.user)return Promise.resolve(false);
-  return Promise.all([navigator.serviceWorker.ready,pushServerKey()]).then(function(x){
-    var reg=x[0],key=x[1];
+  var uid=SB.user.id;
+  return Promise.all([pushReg(),pushServerKey()]).then(function(x){
+    var reg=x[0],want=pushB64(x[1]);
     return reg.pushManager.getSubscription().then(function(sub){
-      var want=pushB64(key);
       if(sub){ var cur=sub.options&&sub.options.applicationServerKey; var same=cur&&new Uint8Array(cur).join()===want.join(); if(same)return sub; return sub.unsubscribe().then(function(){return null;}); }
       return null;
     }).then(function(sub){ return sub||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:want}); });
   }).then(function(sub){
     var j=sub.toJSON(); if(!j.keys)return false;
     return SB.client.rpc('push_subscribe',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_ua:navigator.userAgent}).then(function(r){
-      if(r&&r.error){var er=new Error(r.error.message||r.error.code||'rpc');er.code=r.error.code;throw er;} PUSH_ST.synced=true; return true;
+      if(r&&r.error){var er=new Error(r.error.message||r.error.code||'rpc');er.code=r.error.code;throw er;}
+      if(r&&r.data===false)return false;           /* حساب لم تُفعَّل صلاحيته بعد */
+      PUSH_ST.uid=uid; PUSH_ST.err=''; return true;
     });
   });
 }
@@ -214,5 +223,16 @@ if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',fu
   if(m.type==='push'){ pushChime(); }
   if(m.type==='nav'&&m.url){ var v=String(m.url).replace(/^#/,''); if(v&&VIEWS[v]){ if(S.modals&&S.modals.length){S.modals=[];M.draw();} S.view=v; render(); window.scrollTo(0,0); } }
 });
-/* مزامنة الاشتراك بصمت إن كان الإذن ممنوحاً (يتجدد النطاق/المفتاح) */
-setTimeout(function(){ if(pushSupported()&&pushPerm()==='granted'&&SB.user&&!PUSH_ST.synced)pushSubscribe().catch(function(){}); },6000);
+/* مزامنة الاشتراك بصمت إن كان الإذن ممنوحاً. تُعاد حتى تنجح: كانت محاولة واحدة بعد 6 ثوانٍ فتفوت من يسجّل دخوله بعدها،
+   وتُعاد عند تبديل الحساب على الجهاز نفسه كي لا تصل إشعارات الحساب السابق. */
+function pushSync(){
+  if(!pushSupported()||pushPerm()!=='granted'||S.mode!=='shared'||!SB.client||!SB.user)return;
+  if(typeof vaReal==='function'&&vaReal())return;
+  if(PUSH_ST.uid===SB.user.id||PUSH_ST.syncing||Date.now()-PUSH_ST.tried<60000)return;
+  PUSH_ST.syncing=true; PUSH_ST.tried=Date.now();
+  pushSubscribe().then(function(){PUSH_ST.syncing=false;},function(e){
+    PUSH_ST.syncing=false; PUSH_ST.err=String((e&&(e.message||e.code))||e).slice(0,140); console.error('push sync',e); refresh();
+  });
+}
+setInterval(pushSync,10000);
+['focus','online'].forEach(function(ev){ window.addEventListener(ev,function(){ setTimeout(pushSync,500); }); });

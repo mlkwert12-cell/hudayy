@@ -374,3 +374,37 @@ VIEWS.dash=function(){
   if(!grBkAllowed()||!r||r.saved)return h;
   return '<div class="card" style="border:2px solid var(--accent)"><h2>نسخة احتياطية جاهزة</h2><div class="list">'+grBkRow(r)+'</div></div>'+h;
 };
+
+/* ---------- دعوة تفعيل الإشعارات في الصفحة الرئيسية (كان الزر مخفياً داخل صفحة الإشعارات) ---------- */
+function grInApp(){ return /FBAN|FBAV|Instagram|Telegram|Line\/|; wv\)/i.test(navigator.userAgent); }
+function grPushCard(){
+  if(S.mode!=='shared'||!SB.user||S.va)return '';
+  var later=0; try{later=+localStorage.getItem('pushLater')||0;}catch(e){}
+  if(Date.now()-later<3*864e5)return '';
+  var msg='', btn='';
+  if(!pushSupported()){
+    if(pushIsIOS()&&!pushStandalone())msg='على الآيفون: افتح الموقع في Safari، اضغط «مشاركة» ثم «إضافة إلى الشاشة الرئيسية»، وافتح التطبيق من أيقونته وفعّل الإشعارات.';
+    else if(grInApp())msg='هذا المتصفح الداخلي لا يدعم الإشعارات. افتح الرابط في Chrome ثم فعّلها.';
+    else return '';
+  }else if(pushPerm()==='default'){
+    msg='فعّل الإشعارات لتصلك التنبيهات على هذا الهاتف حتى والتطبيق مغلق.';
+    btn='<button type="button" class="btn pri" data-act="pushEnable">تفعيل الإشعارات</button>';
+  }else if(pushPerm()==='denied'){
+    msg='الإشعارات محظورة على هذا الجهاز. من إعدادات الهاتف أو المتصفح اسمح بإشعارات الموقع.';
+  }else if(PUSH_ST.err&&PUSH_ST.uid!==SB.user.id){
+    msg='تعذّر تسجيل هذا الجهاز لاستقبال الإشعارات.';
+    btn='<button type="button" class="btn pri" data-act="pushResub">إعادة المحاولة</button>';
+  }else return '';
+  return '<div class="card" style="border:2px solid var(--accent)"><h2>إشعارات الهاتف</h2><p class="note">'+msg+'</p>'+
+    (btn&&PUSH_ST.err?'<p class="note" dir="ltr">'+esc(PUSH_ST.err)+'</p>':'')+
+    '<div class="btns" style="margin-top:10px">'+btn+'<button type="button" class="btn" data-act="grPushLater">لاحقاً</button></div></div>';
+}
+ACT.grPushLater=function(){ try{localStorage.setItem('pushLater',String(Date.now()));}catch(e){} render(); };
+['dash','portal'].forEach(function(v){
+  var prev=VIEWS[v];
+  VIEWS[v]=function(){
+    var h=prev.apply(this,arguments);
+    /* لوحة الطالب تستدعي البوابة: لا نكرر البطاقة */
+    return h.indexOf('grPushLater')>=0?h:grPushCard()+h;
+  };
+});
