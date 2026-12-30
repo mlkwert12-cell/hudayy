@@ -568,7 +568,7 @@ ACT.devColorsFromLogo = function(){
   im.src = src;
 };
 ACT.devBrandReset = function(){
-  if(!confirm('إرجاع الهوية (الشعار والألوان والاسم) إلى الأصل؟')) return;
+  if(!hbOk('إرجاع الهوية (الشعار والألوان والاسم) إلى الأصل؟', function(){ ACT.devBrandReset(); })) return;
   var d = Object.assign({}, DV()); delete d.brand; delete S.ui.devLogo; delete S.ui.devLogo2; delete S.ui.devWm; delete S.ui.devIcon;
   var top = Object.assign({}, S.settings, {dev:d, institution:DEV_DEFAULT_NAME}); delete top.id;
   Data.put('settings','main',top).then(function(){ toast('أُرجعت الهوية الأصلية'); render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });

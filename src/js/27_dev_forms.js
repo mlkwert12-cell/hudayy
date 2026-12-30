@@ -169,7 +169,7 @@ function devFormsCard(){
   return h+'<div class="mact" style="margin-top:14px"><button type="submit" class="btn pri">حفظ كل التغييرات</button><button type="button" class="btn" data-act="devFormsReset">إرجاع كل النوافذ للافتراضي</button></div></form>';
 }
 ACT.devFormsReset = function(){
-  if(!confirm('إرجاع الحقول الإجبارية في كل النوافذ إلى الافتراضي؟')) return;
+  if(!hbOk('إرجاع الحقول الإجبارية في كل النوافذ إلى الافتراضي؟', function(){ ACT.devFormsReset(); })) return;
   var d = Object.assign({}, DV()); delete d.req;
   devReplace(d, null).then(function(){ DEV_SIG = null; toast('أُرجعت كل النوافذ للافتراضي'); render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
 };
@@ -304,7 +304,7 @@ document.addEventListener('change', function(ev){
     try{
       var j = JSON.parse(fr.result);
       if(!j || (j.app!=='fursan-dev' && j.app!=='hudayy-dev') || !j.dev || typeof j.dev!=='object' || Array.isArray(j.dev)) throw new Error('ملف غير صالح');
-      if(!confirm('استبدال كل إعدادات المبرمج الحالية بمحتوى الملف؟')) return;
+      if(!hbOk('استبدال كل إعدادات المبرمج الحالية بمحتوى الملف؟', function(){ fr.onload(); })) return;
       var d = Object.assign({}, j.dev); delete d.log; d.log = (DV().log || []);
       devReplace(d, null).then(function(){ DEV_SIG = null; toast('استُعيدت إعدادات المبرمج'); render(); }, function(e){ toast('فشل الحفظ: '+errMsg(e)); });
     }catch(e){ toast('تعذّرت القراءة: '+(e.message||e)); }

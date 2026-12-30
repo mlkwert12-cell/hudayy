@@ -341,7 +341,7 @@ ACT.devBtnDel = function(d){
   dbPersist(btn, custom, 'حُذف إعداد الزر');
 };
 ACT.devBtnAllReset = function(){
-  if(!isDev() || !confirm('إرجاع كل الأزرار المعدَّلة للافتراضي؟ (التثبيتات في القائمة تُزال أيضاً)')) return;
+  if(!isDev() || !hbOk('إرجاع كل الأزرار المعدَّلة للافتراضي؟ (التثبيتات في القائمة تُزال أيضاً)', function(){ ACT.devBtnAllReset(); })) return;
   var custom = (DV().custom||[]).filter(function(c){ return String(c.id||'').indexOf('pin_')!==0; });
   dbPersist({}, custom, 'أُرجعت كل الأزرار للافتراضي');
 };

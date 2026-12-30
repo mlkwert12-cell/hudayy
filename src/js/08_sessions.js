@@ -638,7 +638,7 @@ ACT.newSession = function(d){
   if(!canWrite()) return;
   var gm0 = pnOpenGateFor(myTeacherId(), today(), ''); if(gm0){ openRequestModal(gm0, myTeacherId(), ''); return; }
   if(S.ui.session && Object.keys(S.ui.session.attendance||{}).length && S.view==='sessions'){
-    if(!confirm('لديك حصة مفتوحة لم تُحفظ. هل تريد إغلاقها وفتح حصة جديدة؟')) return;
+    if(!hbOk('لديك حصة مفتوحة لم تُحفظ. هل تريد إغلاقها وفتح حصة جديدة؟', function(){ ACT.newSession(d); })) return;
   }
   var st = newSessionState();
   if(d && d.halaqa){ st.halaqaId = d.halaqa; }
@@ -665,7 +665,7 @@ ACT.newSession = function(d){
 };
 ACT.openSession = function(d){
   if(S.ui.session && S.ui.session.id !== d.id && Object.keys(S.ui.session.attendance||{}).length){
-    if(!confirm('لديك حصة مفتوحة لم تُحفظ. هل تريد إغلاقها وفتح حصة أخرى؟')) return;
+    if(!hbOk('لديك حصة مفتوحة لم تُحفظ. هل تريد إغلاقها وفتح حصة أخرى؟', function(){ ACT.openSession(d); })) return;
   }
   var s = find('sessions', d.id);
   if(!s) return;
@@ -726,7 +726,7 @@ ACT.openSession = function(d){
   window.scrollTo(0,0);
 };
 ACT.closeSession = function(){
-  if(S.ui.session && S.ui.sessSnap!==undefined && sessSnapKey(S.ui.session)!==S.ui.sessSnap && !confirm('توجد تغييرات غير محفوظة في الحصة. هل تريد المغادرة دون حفظ؟')) return;
+  if(S.ui.session && S.ui.sessSnap!==undefined && sessSnapKey(S.ui.session)!==S.ui.sessSnap && !hbOk('توجد تغييرات غير محفوظة في الحصة. هل تريد المغادرة دون حفظ؟', function(){ ACT.closeSession(); })) return;
   S.ui.sessSnap = undefined;
   S.ui.session = null;
   S.ui.openSessionId = '';

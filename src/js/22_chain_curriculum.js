@@ -713,7 +713,7 @@ ACT.pnSeason=function(d){
   if(!hs.length){toast('لم يُحدَّد جدول لحلقات هذا المركز بعد.');return;}
   var ready=hs.filter(function(h){return pnSwapSeason(pnSched(h),to,today());}), miss=hs.length-ready.length;
   if(!ready.length){toast('حدّد جدول '+PN_SEASON[to].ar+' من «جدول حصص الحلقة» أولاً.');return;}
-  if(!confirm('تفعيل '+PN_SEASON[to].ar+' ('+PN_SEASON[to].days+' أيام) لـ '+ready.length+' حلقة؟'+(miss?'\nسيُتجاوز '+miss+' حلقة لم يُحدَّد لها هذا الموسم.':'')))return;
+  if(!hbOk('تفعيل '+PN_SEASON[to].ar+' ('+PN_SEASON[to].days+' أيام) لـ '+ready.length+' حلقة؟'+(miss?'\nسيُتجاوز '+miss+' حلقة لم يُحدَّد لها هذا الموسم.':''), function(){ ACT.pnSeason(d); }))return;
   Promise.all(ready.map(function(h){
     return Data.put('halaqat',h.id,Object.assign({},h,{sched:pnSwapSeason(pnSched(h),to,today())}));
   })).then(function(){toast('فُعّل '+PN_SEASON[to].ar+(miss?' (تجاوز '+miss+' حلقة)':''));render();},function(e){toast(errMsg(e));});

@@ -601,7 +601,7 @@ ACT.downloadCenterCerts=async function(d){
   if(myLevel()<5){ toast('ليست لديك صلاحية'); return; }
   var certs=S.certificates.filter(function(c){return (ed_centerOf(c)||'_none')===d.cid;});
   if(!certs.length){ toast('لا توجد شهادات للتنزيل'); return; }
-  if(certs.length>100 && !confirm('ستُنشأ '+certs.length+' شهادة وقد يستغرق ذلك عدة دقائق. لا تُغلق الصفحة. متابعة؟')) return;
+  if(certs.length>100 && !hbOk('ستُنشأ '+certs.length+' شهادة وقد يستغرق ذلك عدة دقائق. لا تُغلق الصفحة. متابعة؟', function(){ ACT.downloadCenterCerts(d); })) return;
   M.push({title:'تنزيل '+certs.length+' شهادة',body:function(){
     return '<div class="card" style="text-align:center;padding:20px"><b>جارٍ التجهيز...</b>'+
       '<div class="ptrack" style="margin-top:12px;height:14px"><span id="zipBar" style="width:0%;transition:width .3s"></span></div>'+

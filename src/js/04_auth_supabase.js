@@ -565,19 +565,18 @@ function boot(){
 ACT.localLogin=function(){localBoot();};
 ACT.logout=function(){
   if(S.ui&&S.ui.session&&Object.keys(S.ui.session.attendance||{}).length){
-    if(!confirm('لديك حصة مفتوحة لم تُحفظ. هل تريد الخروج دون حفظها؟')) return;
+    if(!hbOk('لديك حصة مفتوحة لم تُحفظ. هل تريد الخروج دون حفظها؟', function(){ ACT.logout(); })) return;
   }
   if(S.mode==='local'){
-    if(confirm('تسجيل الخروج من الوضع المحلي؟ البيانات تبقى في المتصفح.')){
-      location.reload();
-    }
+    hbAsk('تسجيل الخروج من الوضع المحلي؟ البيانات تبقى في المتصفح.',function(){location.reload();});
     return;
   }
   if(SB.client){
     var __pend=(window.ed_qAll?ed_qAll().catch(function(){return [];}):Promise.resolve([]));
     __pend.then(function(q){
-      if(q&&q.length&&!confirm('توجد '+q.length+' عملية محفوظة على هذا الجهاز لم تُزامَن بعد، وسيؤدي الخروج إلى حذفها. اتصل بالإنترنت وانتظر المزامنة أولاً. هل تريد الخروج وحذفها؟')) return;
-      return (window.ed_wipeSafe?window.ed_wipeSafe():Promise.resolve()).then(function(){return SB.client.auth.signOut();}).then(function(){location.reload();},function(){location.reload();});
+      var out=function(){ return (window.ed_wipeSafe?window.ed_wipeSafe():Promise.resolve()).then(function(){return SB.client.auth.signOut();}).then(function(){location.reload();},function(){location.reload();}); };
+      if(q&&q.length){ hbAsk('توجد '+q.length+' عملية محفوظة على هذا الجهاز لم تُزامَن بعد، وسيؤدي الخروج إلى حذفها. اتصل بالإنترنت وانتظر المزامنة أولاً. هل تريد الخروج وحذفها؟',out); return; }
+      return out();
     });
   }
 };

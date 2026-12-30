@@ -116,6 +116,30 @@ function confirmBox(title, text, label, fn){
   });
 }
 /* ============================================================
+   سؤال التأكيد داخل التطبيق بدل نافذة المتصفح (التي تعرض رابط الموقع)
+   ============================================================ */
+var HB_PASS={};
+function hbAsk(text,yes){
+  if(document.getElementById('hbask'))return;
+  var tr=function(x){return (window.__i18n&&localStorage.getItem('lang')==='tr')?window.__i18n.tr(x):x;};
+  var o=document.createElement('div'); o.id='hbask'; o.setAttribute('role','alertdialog'); o.setAttribute('aria-modal','true');
+  o.innerHTML='<div class="card"><h2>'+esc(tr('فرسان الأمة'))+'</h2><p style="white-space:pre-line">'+esc(tr(text))+'</p><div class="btns">'+
+    '<button type="button" class="btn pri" data-y="1">'+esc(tr('نعم'))+'</button><button type="button" class="btn" data-n="1">'+esc(tr('إلغاء'))+'</button></div></div>';
+  o.addEventListener('click',function(ev){
+    ev.stopPropagation();
+    var y=ev.target.closest('[data-y]');
+    if(y||ev.target.closest('[data-n]')||ev.target===o){ o.remove(); if(y)yes(); }
+  });
+  document.body.appendChild(o);
+}
+/* للدوال المتزامنة: يسأل أول مرة ويعيد تنفيذ الإجراء عند «نعم» */
+function hbOk(text,rerun){
+  if(HB_PASS[text])return true;
+  hbAsk(text,function(){ HB_PASS[text]=1; try{rerun();}finally{delete HB_PASS[text];} });
+  return false;
+}
+
+/* ============================================================
    tbl() — مولّد الجداول
    ============================================================ */
 function tbl(cols, rows, foot){
@@ -199,7 +223,10 @@ function stackBars(rows, series){
   M.push=function(def){S.modalDirty=false;if(def&&typeof def==='object')def.openedAt=Date.now();return _push.apply(M,arguments);};
   M.pop=function(){
     var top=S.modals[S.modals.length-1];
-    if(S.modalDirty&&top&&top.fields&&!confirm('توجد بيانات غير محفوظة. هل تريد الإغلاق دون حفظ؟'))return;
+    if(S.modalDirty&&top&&top.fields){
+      hbAsk('توجد بيانات غير محفوظة. هل تريد الإغلاق دون حفظ؟',function(){ if(S.modals[S.modals.length-1]===top){S.modalDirty=false;M.pop();} });
+      return;
+    }
     S.modalDirty=false;
     return _pop.apply(M,arguments);
   };

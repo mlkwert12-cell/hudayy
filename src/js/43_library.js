@@ -556,7 +556,7 @@ ACT.libAdd = function(d){ if(libMgr()) libForm(null, {group: d.g || S.ui.libG ||
 ACT.libEdit = function(d){ var it = find('library', d.id); if(libMgr() && it) libForm(it); };
 ACT.libDel = function(d){
   var it = find('library', d.id); if(!libMgr() || !it) return;
-  if(!confirm('حذف «' + (it.title || '') + '» من المكتبة؟' + (it.path ? ' سيُحذف الملف المرفوع أيضًا.' : ''))) return;
+  if(!hbOk('حذف «' + (it.title || '') + '» من المكتبة؟' + (it.path ? ' سيُحذف الملف المرفوع أيضًا.' : ''), function(){ ACT.libDel(d); })) return;
   Data.del('library', it.id).then(function(){ if(it.path) libRmFile(it.path); toast('حُذف'); });
 };
 /* عدة روابط دفعة واحدة: سطر لكل رابط، «العنوان | الرابط» أو الرابط وحده */
@@ -626,7 +626,7 @@ ACT.libXlsx = function(){
           have[sec + '|' + group + '|' + info.url] = 1; ok.push({section: sec, group: group, title: title, url: info.url, order: num(r['الترتيب'] || r['order']) || 0});
         });
         if(!ok.length){ toast('لا صفوف صالحة' + (dup ? ' (' + dup + ' مكرر)' : '') + (bad ? ' · ' + bad + ' صف ناقص أو برابط غير صالح' : '') + '. نزّل «قالب Excel» وتأكد من الأعمدة.'); return; }
-        if(!confirm('سيُضاف ' + ok.length + ' رابط' + (dup ? ' (تُجوهل ' + dup + ' مكرر)' : '') + (bad ? ' (تُجوهل ' + bad + ' صف غير صالح)' : '') + '. متابعة؟')) return;
+        if(!hbOk('سيُضاف ' + ok.length + ' رابط' + (dup ? ' (تُجوهل ' + dup + ' مكرر)' : '') + (bad ? ' (تُجوهل ' + bad + ' صف غير صالح)' : '') + '. متابعة؟', function(){ rd.onload(e); })) return;
         var me = SB.user ? SB.user.id : 'local', seq = Promise.resolve(), n = 0;
         ok.forEach(function(r){ seq = seq.then(function(){ return Data.put('library', uid(), Object.assign({active: true, by: me, ts: Date.now()}, r)).then(function(){ n++; }); }); });
         seq.then(function(){ toast('أُضيف ' + n + ' رابط من الملف'); render(); }, function(err){ toast('توقف الاستيراد بعد ' + n + ' رابط: ' + errMsg(err)); render(); });

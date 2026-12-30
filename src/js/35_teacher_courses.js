@@ -217,7 +217,7 @@ ACT.tcAdd = function(){ if(tcIsManager()) tcLessonForm(null); };
 ACT.tcEdit = function(d){ var l = find('tcourses', d.id); if(tcIsManager() && l) tcLessonForm(l); };
 ACT.tcDel = function(d){
   var l = find('tcourses', d.id); if(!tcIsManager() || !l) return;
-  if(!confirm('حذف الدرس «' + (l.title || '') + '»؟ تبقى علامات المعلمين المسجّلة.')) return;
+  if(!hbOk('حذف الدرس «' + (l.title || '') + '»؟ تبقى علامات المعلمين المسجّلة.', function(){ ACT.tcDel(d); })) return;
   Data.del('tcourses', l.id).then(function(){ return l.mode === 'native' ? Data.del('tckeys', l.id).catch(function(){}) : null; }).then(function(){ toast('حُذف الدرس'); });
 };
 /* ---------- النتائج ---------- */
@@ -473,7 +473,7 @@ ACT.tcSubmitQ = function(d){
     if(el) ans.push(Number(el.value)); else { ans.push(null); miss++; }
   }
   if(miss){ toast('بقي ' + miss + ' سؤال دون إجابة'); return; }
-  if(!confirm('إنهاء الاختبار وتسليم إجاباتك؟ لا يمكن التعديل بعد ذلك.')) return;
+  if(!hbOk('إنهاء الاختبار وتسليم إجاباتك؟ لا يمكن التعديل بعد ذلك.', function(){ ACT.tcSubmitQ(d); })) return;
   if(TCW.saving) return; TCW.saving = true;
   if(S.mode === 'shared' && window.SB && SB.client){
     SB.client.rpc('tc_submit', {p_lesson: l.id, p_answers: ans}).then(function(r){

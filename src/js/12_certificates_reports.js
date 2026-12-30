@@ -110,7 +110,7 @@ ACT.downloadCertsZip = async function(d){
   var certs = S.certificates.slice();   /* القائمة مفلترة أصلاً بحسب نطاقك */
   if(d.c==='old') certs = certs.filter(isCertOld);
   if(!certs.length){ toast('لا توجد شهادات للتنزيل'); return; }
-  if(certs.length > 100 && !confirm('ستُنشأ '+certs.length+' شهادة وقد يستغرق ذلك عدة دقائق. لا تُغلق الصفحة. متابعة؟')) return;
+  if(certs.length > 100 && !hbOk('ستُنشأ '+certs.length+' شهادة وقد يستغرق ذلك عدة دقائق. لا تُغلق الصفحة. متابعة؟', function(){ ACT.downloadCertsZip(d); })) return;
   M.push({
     title:'تنزيل ' + certs.length + ' شهادة',
     body:function(){
