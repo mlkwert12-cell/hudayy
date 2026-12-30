@@ -393,9 +393,12 @@ function openProfile(sid){
       '</div>';
       h+='<div class="btns">'+
         (myLevel()>=2?'<button type="button" class="btn sm" data-act="fuReport" data-sid="'+sid+'">تقرير ولي الأمر (واتساب)</button>':'')+
+        (myLevel()>=2?'<button type="button" class="btn sm" data-act="grWeek" data-sid="'+sid+'">تقرير الأسبوع (واتساب)</button>':'')+
+        (myLevel()>=2?W('<button type="button" class="btn sm" data-act="grGoal" data-sid="'+sid+'">خطة الحفظ</button>'):'')+
         (s.track==='الرشيدي'?
           '<button type="button" class="btn sm" data-act="nav" data-v="rash">'+ico('quranbook')+'سجل الرشيدي</button>':'')+
       '</div>';
+      h+=grGoalHtml(sid);
       h+='<div><h3 style="margin-bottom:8px">السجل الدراسي</h3>';
       if(ens.length){
         h+=tbl([
