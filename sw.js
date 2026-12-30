@@ -1,5 +1,5 @@
 /* غيّر رقم النسخة عند كل رفع جديد ليصل التحديث للمستخدمين */
-const VERSION = 'v111';
+const VERSION = 'v112';
 const CACHE = 'fursan-' + VERSION;
 const FONTS = 'fursan-fonts';   // الخطوط: تُحفظ بشكل دائم ولا تُحذف مع تحديث النسخة
 const LIBS = 'fursan-libs';     // مكتبات CDN (Supabase وExcel…): تعمل دون اتصال بعد أول تحميل
@@ -57,7 +57,7 @@ self.addEventListener('fetch', function (e) {
     return;
   }
   if (u.pathname.indexOf('/api/') === 0) return;        // وسيط الكتب: لا نحفظه في الذاكرة
-  if (r.mode === 'navigate') {                          // الصفحة: النسخة المحفوظة فوراً (فتح سريع) وتُحدَّث في الخلفية؛ دون نسخة محفوظة نستعمل الشبكة
+  if (r.mode === 'navigate' && /(\/|\/index\.html)$/.test(u.pathname)) {                          // الصفحة: النسخة المحفوظة فوراً (فتح سريع) وتُحدَّث في الخلفية؛ دون نسخة محفوظة نستعمل الشبكة
     e.respondWith(caches.match('index.html').then(function (hit) {
       var net = fetch(r).then(function (res) {
         if (res && res.ok) { var cp = res.clone(); caches.open(CACHE).then(function (c) { c.put('index.html', cp); }); }
