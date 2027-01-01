@@ -720,3 +720,6 @@ th{background:var(--accent-soft);color:var(--accent-strong);border-bottom:1px so
 @keyframes fursanStar{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.btn.pri::after{animation:none!important}}
 @media print{.btn.pri::after{display:none}}
+#upbar{position:fixed;inset-inline:12px;bottom:84px;z-index:9000;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:14px;background:var(--accent);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:480px;margin-inline:auto}#upbar .btn{flex:none;background:#fff;color:var(--accent)}
+#lkov{position:fixed;inset:0;z-index:99990;background:var(--brand);display:flex;align-items:center;justify-content:center;padding:24px}#lkov .card{max-width:360px;width:100%;margin:0;text-align:center}#lkov img{width:84px;height:84px;border-radius:20px}#lkov .btns{margin-top:16px;justify-content:center}
+@media print{#upbar,#lkov{display:none!important}}

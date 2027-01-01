@@ -399,6 +399,7 @@ function openProfile(sid){
           '<button type="button" class="btn sm" data-act="nav" data-v="rash">'+ico('quranbook')+'سجل الرشيدي</button>':'')+
       '</div>';
       h+=grGoalHtml(sid);
+      if(myLevel()>=2)h+=srCard(sid);
       h+='<div><h3 style="margin-bottom:8px">السجل الدراسي</h3>';
       if(ens.length){
         h+=tbl([

@@ -46,6 +46,7 @@
   "src/js/45_followup.js",
   "src/js/46_privacy_admin.js",
   "src/js/47_growth.js",
+    "src/js/48_smart_lock.js",
   "src/js/43_library.js",
   "src/js/43b_identity_layer.js",
   "src/js/44_video_library_recordings.js"

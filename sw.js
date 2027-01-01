@@ -1,12 +1,12 @@
 /* غيّر رقم النسخة عند كل رفع جديد ليصل التحديث للمستخدمين */
-const VERSION = 'v113';
+const VERSION = 'v114';
 const CACHE = 'fursan-' + VERSION;
 const FONTS = 'fursan-fonts';   // الخطوط: تُحفظ بشكل دائم ولا تُحذف مع تحديث النسخة
 const LIBS = 'fursan-libs';     // مكتبات CDN (Supabase وExcel…): تعمل دون اتصال بعد أول تحميل
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-app-192.png', 'wm.png', 'brand/fursan_bg.jpg', 'brand/fursan_pattern_light.png', 'brand/fursan_pattern_dark.png'];
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return Promise.all(SHELL.map(function (u) { return c.add(u).catch(function () { /* ملف مفقود لا يُفشل التثبيت */ }); })); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) { return Promise.all(SHELL.map(function (u) { return c.add(new Request(u, { cache: 'reload' })).catch(function () { /* ملف مفقود لا يُفشل التثبيت */ }); })); }).then(function () { return self.skipWaiting(); }));
 });
 // ننقل الخطوط والمكتبات المحفوظة بالاسم القديم قبل حذفه، كي يبقى العمل دون اتصال
 function moveCache(from, to) {
